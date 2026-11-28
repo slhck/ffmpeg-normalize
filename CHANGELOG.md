@@ -1,3 +1,14 @@
+## [1.45.4] - 2026-11-28
+
+### 🐛 Bug Fixes
+
+- Keep attachments such as subtitle fonts in mkv output (#327)
+- Keep the input's default audio track (#328)
+- Drop default flag from kept original audio
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.45.4
 ## [1.45.3] - 2026-11-24
 
 ### 🐛 Bug Fixes
@@ -451,13 +462,13 @@
 - Update explainer
 ## [1.30.0] - 2024-11-22
 
-### 💼 Other
-
-- `--print-stats` only outputs the last stream
-
 ### 📚 Documentation
 
 - Add @ahmetsait as a contributor
+
+### 💼 Other
+
+- `--print-stats` only outputs the last stream
 ## [1.29.2] - 2024-11-18
 
 ### 🐛 Bug Fixes
