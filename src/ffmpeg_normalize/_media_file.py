@@ -1225,6 +1225,10 @@ class MediaFile:
             for index, _ in enumerate(self.streams["audio"].items()):
                 cmd.extend(["-map", f"0:a:{index}"])
                 cmd.extend([f"-c:a:{output_audio_idx}", "copy"])
+                # the normalized stream already carries the default flag, so
+                # drop it from the copy (keeping any other flags, e.g. comment)
+                # to avoid players picking the un-normalized original
+                cmd.extend([f"-disposition:a:{output_audio_idx}", "-default"])
                 output_audio_idx += 1
 
         # extra options (if any)

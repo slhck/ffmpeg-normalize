@@ -342,6 +342,49 @@ class TestFFmpegNormalize:
         ]
         assert defaults == [0, 1]
 
+    def test_keep_original_audio_drops_default_from_copies(self, tmp_path):
+        track = tmp_path / "track.mkv"
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=f=440:d=3",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=f=880:d=3",
+                "-map",
+                "0",
+                "-map",
+                "1",
+                "-c:a",
+                "aac",
+                "-disposition:a:0",
+                "0",
+                "-disposition:a:1",
+                "default+comment",
+                str(track),
+            ]
+        )
+        output = tmp_path / "out.mkv"
+
+        ffmpeg_normalize_call(
+            [str(track), "-c:a", "aac", "--keep-original-audio", "-o", str(output)]
+        )
+
+        audio = [
+            s["disposition"]
+            for s in _get_stream_info(str(output))
+            if s["codec_type"] == "audio"
+        ]
+        # only the normalized stream is default, the copy keeps its other flags
+        assert [d["default"] for d in audio] == [0, 1, 0, 0]
+        assert audio[3]["comment"] == 1
+
     def test_mkv_keeps_attachments(self, tmp_path):
         font = tmp_path / "font.ttf"
         font.write_bytes(b"not really a font")
