@@ -734,8 +734,10 @@ class MediaFile:
             ogg.save()
         elif input_file_ext == ".opus":
             opus = OggOpus(self.input_file)
-            # See https://datatracker.ietf.org/doc/html/rfc7845#section-5.2.1
-            opus["R128_TRACK_GAIN"] = [str(round(256 * track_gain))]
+            # See https://datatracker.ietf.org/doc/html/rfc7845#section-5.2.1:
+            # the gain is relative to -23 LUFS, whatever the target level
+            r128_gain = track_gain - (self.ffmpeg_normalize.target_level + 23)
+            opus["R128_TRACK_GAIN"] = [str(round(256 * r128_gain))]
             opus.save()
         else:
             _logger.error(

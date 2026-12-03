@@ -1342,6 +1342,19 @@ class TestFFmpegNormalize:
         assert tags is not None
         assert "TXXX:REPLAYGAIN_TRACK_GAIN" in tags
 
+    def test_replaygain_opus_r128_ignores_target_level(self, tmp_path):
+        from mutagen.oggopus import OggOpus
+
+        gains = []
+        for target in ("-23", "-16"):
+            track = tmp_path / f"track{target}.opus"
+            shutil.copy("tests/test.opus", track)
+            ffmpeg_normalize_call([str(track), "--replaygain", "-t", target])
+            gains.append(OggOpus(str(track))["R128_TRACK_GAIN"])
+
+        # R128 gain is defined relative to -23 LUFS
+        assert gains[0] == gains[1]
+
     def test_audio_streams_single(self):
         """Test normalizing only a single audio stream"""
         ffmpeg_normalize_call(["tests/test.mp4", "-as", "1", "-nt", "ebu"])

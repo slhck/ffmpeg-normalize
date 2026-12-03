@@ -193,6 +193,8 @@ This mode will overwrite the input file and ignore other options. It will strip 
 
 Only works with EBU normalization, and only with .mp3, .mp4/.m4a, .ogg, .opus for now.
 
+The track gain is computed against the target level (`-t`), except for Opus, whose `R128_TRACK_GAIN` tag is always relative to -23 LUFS as defined in RFC 7845.
+
 ### `--batch`
 
 Preserve relative loudness between files (album mode).
