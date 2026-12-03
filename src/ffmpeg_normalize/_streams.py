@@ -367,7 +367,8 @@ class AudioStream(MediaStream):
             # keep float sources in float, so gain above 0 dBFS does not clip
             return f"pcm_f{self.bit_depth}le"
         elif self.bit_depth <= 8:
-            return "pcm_s8"
+            # unsigned, since WAV and Matroska cannot hold signed 8-bit PCM
+            return "pcm_u8"
         elif self.bit_depth in [16, 24, 32, 64]:
             return f"pcm_s{self.bit_depth}le"
         else:

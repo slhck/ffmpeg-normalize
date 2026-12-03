@@ -597,6 +597,28 @@ class TestFFmpegNormalize:
 
         assert _get_stream_info(str(output))[0]["codec_name"] == "pcm_f32le"
 
+    def test_8bit_wav_input(self, tmp_path):
+        track = tmp_path / "u8.wav"
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=d=2",
+                "-c:a",
+                "pcm_u8",
+                str(track),
+            ]
+        )
+        output = tmp_path / "out.wav"
+
+        ffmpeg_normalize_call([str(track), "-o", str(output)])
+
+        assert _get_stream_info(str(output))[0]["codec_name"] == "pcm_u8"
+
     def test_mkv_keeps_attachments(self, tmp_path):
         font = tmp_path / "font.ttf"
         font.write_bytes(b"not really a font")
