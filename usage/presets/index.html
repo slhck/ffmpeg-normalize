@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1390,6 +1390,7 @@ A preset file is a simple JSON object with option names as keys and their values
 <span class="p">}</span>
 </code></pre></div>
 <p>Note: It's not required to include options that are <code>false</code> because they are the default.</p>
+<p>Numbers can be given as JSON numbers or as strings (<code>-16</code> or <code>"-16"</code>). Options that take a list on the command line can be given as JSON arrays, for example <code>"audio-streams": [1, 2]</code> or <code>"extra-output-options": ["-ar", "48000"]</code>.</p>
 <h3 id="example-custom-voice-preset">Example: Custom Voice Preset</h3>
 <p>Create a file <code>~/.config/ffmpeg-normalize/presets/voice.json</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>

@@ -19,7 +19,7 @@
       
       
       <link rel="icon" href="assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1123,6 +1123,9 @@
 </ul>
 <h2 id="whats-new">🆕 What's New</h2>
 <ul>
+<li>
+<p>Version 1.46.0 is the result of a <strong>bug sweep</strong> with about 20 fixes. Among them: audio tracks keep their own language and title tags when selecting or keeping streams, statistics no longer get mixed up between tracks, float, 8-bit and AIFF PCM outputs work as expected, silent or very short inputs are left unchanged instead of getting a huge gain, ReplayGain tagging is more robust (including the Opus R128 reference level), and presets now support logging options and string or list values. Note that <code>--batch</code> now stops with an error when some output files already exist (use <code>-f</code> to overwrite), since skipping them would change the gain of the other files.</p>
+</li>
 <li>
 <p>Version 1.45.0 has a <strong>refreshed terminal interface</strong> based on <a href="https://github.com/Textualize/rich">rich</a>: colored <code>--help</code> output, colored log messages, progress bars with the current file name and ETA, and a formatted <code>--print-summary</code> table. When ffmpeg fails, only the root cause is shown (once), and <code>--debug</code> shows the full ffmpeg output for bug reports. Redirected output stays plain text, and the <code>LEVEL: message</code> log format is unchanged.</p>
 <div class="admonition warning">

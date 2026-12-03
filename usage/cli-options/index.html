@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2623,7 +2623,7 @@ will be written to the default output folder with the name <code>&lt;input&gt;.&
 <p>Do not run normalization, only print what would be done</p>
 <h3 id="-pr-progress"><code>-pr</code>, <code>--progress</code></h3>
 <p>Show progress bars for files and streams.</p>
-<p>Enabled by default when stderr is an interactive terminal and <code>--quiet</code> is not set; disabled otherwise (e.g. in scripts or when output is redirected). Use this option to force progress output.</p>
+<p>Enabled by default when stderr is an interactive terminal and <code>--quiet</code> is not set; disabled otherwise (e.g. in scripts or when output is redirected). Use this option to force progress output. A preset that sets <code>"progress": true</code> does not force it; it follows the same default.</p>
 <h3 id="-no-progress"><code>--no-progress</code></h3>
 <p>Do not show progress bars, even in an interactive terminal</p>
 <h3 id="-version"><code>--version</code></h3>
@@ -2699,10 +2699,11 @@ normal.m4a       0         -21.1          -23.0             -18.4       -1.9  no
 <p>Write <a href="https://en.wikipedia.org/wiki/ReplayGain">ReplayGain</a> tags to the original file without normalizing.</p>
 <p>This mode will overwrite the input file and ignore other options. It will strip all ReplayGain tags.</p>
 <p>Only works with EBU normalization, and only with .mp3, .mp4/.m4a, .ogg, .opus for now.</p>
+<p>The track gain is computed against the target level (<code>-t</code>), except for Opus, whose <code>R128_TRACK_GAIN</code> tag is always relative to -23 LUFS as defined in RFC 7845.</p>
 <h3 id="-batch"><code>--batch</code></h3>
 <p>Preserve relative loudness between files (album mode).</p>
 <p>When operating on a group of unrelated files, you usually want all of them at the same level. However, a group of music files all from the same album is generally meant to be listened to at the relative volumes they were recorded at. In batch mode, all the specified files are considered to be part of a single album and their relative volumes are preserved. RMS mode targets the average level, reducing the shared gain if needed to avoid sample clipping. Peak mode sets the loudest sample across the album to the target level. With <code>--lower-only</code>, the shared gain cannot be positive.</p>
-<p>Batch mode works with all normalization types (EBU, RMS, peak).</p>
+<p>Batch mode works with all normalization types (EBU, RMS, peak). Since the gain depends on all files together, batch mode stops with an error if any output file already exists, instead of skipping it. Use <code>-f</code> to overwrite existing outputs.</p>
 <p>Example: <code>ffmpeg-normalize album/*.flac --batch -nt rms -t -20</code></p>
 <p><strong>Note:</strong> For music albums, RMS or Peak normalization is recommended over EBU. See the <a href="../../advanced/faq/#how-do-i-normalize-an-album-while-preserving-relative-loudness-between-tracks">FAQ</a> for details.</p>
 <h3 id="-threshold-threshold"><code>--threshold THRESHOLD</code></h3>
