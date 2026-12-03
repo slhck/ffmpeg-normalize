@@ -478,6 +478,28 @@ class TestFFmpegNormalize:
         # normalized streams, then the original copies, each with its own tags
         assert languages == ["jpn", "eng", "jpn", "eng"]
 
+    def test_second_pass_stats_match_their_streams(self, tmp_path):
+        track = tmp_path / "track.mkv"
+        cmd = ["ffmpeg", "-v", "error"]
+        for freq, vol in [(440, -35), (1000, -10), (200, -25)]:
+            cmd += ["-f", "lavfi", "-i", f"sine=f={freq}:d=6,volume={vol}dB"]
+        cmd += ["-map", "0", "-map", "1", "-map", "2", "-c:a", "pcm_s16le"]
+        subprocess.check_call(cmd + [str(track)])
+        output = tmp_path / "out.mkv"
+
+        stdout, _ = ffmpeg_normalize_call(
+            [str(track), "-c:a", "pcm_s16le", "-p", "-o", str(output)]
+        )
+
+        stats = json.loads(stdout)
+        assert len(stats) == 3
+        # ffmpeg prints loudnorm output out of order, but each stream's
+        # second pass must measure the same input as its first pass
+        for stream in stats:
+            assert stream["ebu_pass2"]["input_i"] == pytest.approx(
+                stream["ebu_pass1"]["input_i"], abs=0.5
+            )
+
     def test_mkv_keeps_attachments(self, tmp_path):
         font = tmp_path / "font.ttf"
         font.write_bytes(b"not really a font")

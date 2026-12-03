@@ -1314,9 +1314,10 @@ class MediaFile:
         # in the second pass, we do not normalize stream-by-stream, so we set the stats based on the
         # overall output (which includes multiple loudnorm stats)
         if self.ffmpeg_normalize.normalization_type == "ebu":
-            ebu_pass_2_stats = list(
-                AudioStream.prune_and_parse_loudnorm_output(output).values()
-            )
+            # ffmpeg does not print the loudnorm stats in filter order, so sort
+            # them by filter index, which follows the order of the streams
+            parsed_stats = AudioStream.prune_and_parse_loudnorm_output(output)
+            ebu_pass_2_stats = [parsed_stats[key] for key in sorted(parsed_stats)]
             # Only set second pass stats for streams that were actually normalized
             streams_to_normalize = self._get_streams_to_normalize()
             if len(ebu_pass_2_stats) == len(streams_to_normalize):
