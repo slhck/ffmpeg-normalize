@@ -790,6 +790,8 @@ def main() -> None:
             preset_manager.merge_preset_with_args(
                 preset_data, cli_args, set(vars(explicit_args))
             )
+            # the preset may set verbose, quiet or debug
+            setup_cli_logger(arguments=cli_args)
             _logger.info(f"Applied preset '{cli_args.preset}'")
         except (FileNotFoundError, json.JSONDecodeError, ValueError) as e:
             error(str(e))

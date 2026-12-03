@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -187,6 +188,32 @@ class TestPresetsCLI:
         assert "podcast" in result.stdout
         assert "music" in result.stdout
         assert "streaming-video" in result.stdout
+
+    def test_preset_sets_verbose_logging(self, tmp_path):
+        """Logging options in a preset take effect."""
+        preset_dir = tmp_path / "ffmpeg-normalize" / "presets"
+        preset_dir.mkdir(parents=True)
+        (preset_dir / "chatty.json").write_text(json.dumps({"verbose": True}))
+
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "ffmpeg_normalize",
+                "tests/test.mp3",
+                "--preset",
+                "chatty",
+                "-n",
+            ],
+            capture_output=True,
+            text=True,
+            cwd=Path(__file__).parent.parent,
+            env={**os.environ, "XDG_CONFIG_HOME": str(tmp_path)},
+        )
+
+        assert result.returncode == 0
+        # logged once, so the log handler was not added twice
+        assert result.stderr.count("Applied preset 'chatty'") == 1
 
     def test_apply_podcast_preset_dry_run(self):
         """Test applying podcast preset with dry-run."""

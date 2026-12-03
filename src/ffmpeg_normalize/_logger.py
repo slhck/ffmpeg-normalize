@@ -49,9 +49,11 @@ def setup_cli_logger(arguments: argparse.Namespace) -> None:
 
     logger = logging.getLogger(LOGGER_NAME)
 
-    handler = RichLogHandler()
-    handler.setFormatter(logging.Formatter("%(message)s"))
-    logger.addHandler(handler)
+    # may be called again once a preset is applied, so add the handler once
+    if not any(isinstance(h, RichLogHandler) for h in logger.handlers):
+        handler = RichLogHandler()
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        logger.addHandler(handler)
 
     logger.setLevel(logging.WARNING)
 
