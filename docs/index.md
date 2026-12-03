@@ -36,6 +36,8 @@ Batch processing of several input files is possible, including video files.
 
 ## 🆕 What's New
 
+- Version 1.46.0 is the result of a **bug sweep** with about 20 fixes. Among them: audio tracks keep their own language and title tags when selecting or keeping streams, statistics no longer get mixed up between tracks, float, 8-bit and AIFF PCM outputs work as expected, silent or very short inputs are left unchanged instead of getting a huge gain, ReplayGain tagging is more robust (including the Opus R128 reference level), and presets now support logging options and string or list values. Note that `--batch` now stops with an error when some output files already exist (use `-f` to overwrite), since skipping them would change the gain of the other files.
+
 - Version 1.45.0 has a **refreshed terminal interface** based on [rich](https://github.com/Textualize/rich): colored `--help` output, colored log messages, progress bars with the current file name and ETA, and a formatted `--print-summary` table. When ffmpeg fails, only the root cause is shown (once), and `--debug` shows the full ffmpeg output for bug reports. Redirected output stays plain text, and the `LEVEL: message` log format is unchanged.
 
     !!! warning "Breaking change"
