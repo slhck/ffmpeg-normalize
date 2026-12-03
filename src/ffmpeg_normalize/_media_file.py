@@ -921,7 +921,24 @@ class MediaFile:
                 ):
                     skip_normalization = True
 
-        if skip_normalization:
+        # loudnorm reports -inf (stored as -99) when nothing passes its gate,
+        # i.e. for silence or input shorter than one 400 ms block. Any gain
+        # computed from that would be meaningless.
+        unmeasurable = (
+            self.ffmpeg_normalize.normalization_type == "ebu"
+            and not self.ffmpeg_normalize.dynamic
+            and audio_stream.loudness_statistics["ebu_pass1"] is not None
+            and audio_stream.loudness_statistics["ebu_pass1"]["input_i"] <= -99
+        )
+
+        if unmeasurable:
+            _logger.warning(
+                f"{self.input_file}: Stream {audio_stream.stream_id} has no measurable "
+                "loudness (silent, or shorter than 0.4 s), leaving it unchanged."
+            )
+            normalization_filter = "acopy"
+            audio_stream.applied_gain = 0.0
+        elif skip_normalization:
             _logger.warning(
                 f"Stream {audio_stream.stream_id} had measured input loudness lower than target, skipping normalization."
             )

@@ -523,8 +523,10 @@ class FFmpegNormalize:
                 if self.normalization_type == "ebu":
                     # Get EBU integrated loudness from first pass
                     ebu_stats = stream.loudness_statistics.get("ebu_pass1")
+                    # -99 stands for unmeasurable loudness (silent or too short)
                     if ebu_stats and "input_i" in ebu_stats:
-                        measurements.append(float(ebu_stats["input_i"]))
+                        if float(ebu_stats["input_i"]) > -99:
+                            measurements.append(float(ebu_stats["input_i"]))
                 elif self.normalization_type == "rms":
                     # Get RMS mean value
                     mean = stream.loudness_statistics.get("mean")

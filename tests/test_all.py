@@ -704,6 +704,36 @@ class TestFFmpegNormalize:
         # the wide file's range must not carry over to the next file
         assert narrow_stream.loudness_range_target == 7.0
 
+    def test_ebu_leaves_too_short_input_unchanged(self, tmp_path):
+        track = tmp_path / "short.wav"
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=d=0.3,volume=-20dB",
+                str(track),
+            ]
+        )
+        output = tmp_path / "out.wav"
+
+        _, stderr = ffmpeg_normalize_call([str(track), "-o", str(output)])
+
+        # loudness cannot be measured below 0.4 s, so no gain may be applied
+        assert "no measurable loudness" in stderr
+        peaks = [
+            subprocess.run(
+                ["ffmpeg", "-i", str(path), "-af", "astats", "-f", "null", "-"],
+                capture_output=True,
+                text=True,
+            ).stderr.count("Peak level dB: -38.")
+            for path in (track, output)
+        ]
+        assert peaks[0] > 0 and peaks[1] == peaks[0]
+
     def test_mkv_keeps_attachments(self, tmp_path):
         font = tmp_path / "font.ttf"
         font.write_bytes(b"not really a font")
