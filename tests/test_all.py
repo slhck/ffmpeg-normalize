@@ -619,6 +619,31 @@ class TestFFmpegNormalize:
 
         assert _get_stream_info(str(output))[0]["codec_name"] == "pcm_u8"
 
+    @pytest.mark.parametrize("codec", ["pcm_s24le", "pcm_s32le", "pcm_f32le"])
+    def test_aiff_output_keeps_bit_depth(self, tmp_path, codec):
+        track = tmp_path / "track.wav"
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=d=2",
+                "-c:a",
+                codec,
+                str(track),
+            ]
+        )
+        output = tmp_path / "out.aiff"
+
+        ffmpeg_normalize_call([str(track), "-o", str(output)])
+
+        # AIFF needs big-endian PCM
+        expected = codec.replace("le", "be")
+        assert _get_stream_info(str(output))[0]["codec_name"] == expected
+
     def test_mkv_keeps_attachments(self, tmp_path):
         font = tmp_path / "font.ttf"
         font.write_bytes(b"not really a font")

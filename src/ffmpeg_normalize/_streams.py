@@ -361,21 +361,29 @@ class AudioStream(MediaStream):
         Returns:
             str: The PCM codec string.
         """
+        # AIFF only takes big-endian PCM (apart from 16-bit)
+        output_format = self.media_file.ffmpeg_normalize.output_format
+        big_endian = output_format == "aiff" or (
+            output_format is None
+            and self.media_file.output_ext.lower() in ("aif", "aiff", "aifc")
+        )
+        endian = "be" if big_endian else "le"
+
         if not self.bit_depth:
-            return "pcm_s16le"
+            return f"pcm_s16{endian}"
         elif self.is_float and self.bit_depth in [32, 64]:
             # keep float sources in float, so gain above 0 dBFS does not clip
-            return f"pcm_f{self.bit_depth}le"
+            return f"pcm_f{self.bit_depth}{endian}"
         elif self.bit_depth <= 8:
             # unsigned, since WAV and Matroska cannot hold signed 8-bit PCM
             return "pcm_u8"
         elif self.bit_depth in [16, 24, 32, 64]:
-            return f"pcm_s{self.bit_depth}le"
+            return f"pcm_s{self.bit_depth}{endian}"
         else:
             _logger.warning(
-                f"{self.media_file.input_file}: Unsupported bit depth {self.bit_depth}, falling back to pcm_s16le"
+                f"{self.media_file.input_file}: Unsupported bit depth {self.bit_depth}, falling back to pcm_s16{endian}"
             )
-            return "pcm_s16le"
+            return f"pcm_s16{endian}"
 
     def get_output_sample_fmt(self, codec: str | None) -> str | None:
         """
