@@ -1074,6 +1074,21 @@ class MediaFile:
         # add input file and basic filter
         cmd.extend(["-i", self.input_file, "-filter_complex", audio_filter_cmd])
 
+        # Determine streams to normalize and passthrough
+        streams_to_normalize = self._get_streams_to_normalize()
+        all_audio_streams = list(self.streams["audio"].values())
+
+        # Determine which streams to passthrough
+        if self.ffmpeg_normalize.keep_other_audio and (
+            self.ffmpeg_normalize.audio_streams is not None
+            or self.ffmpeg_normalize.audio_default_only
+        ):
+            streams_to_passthrough = [
+                s for s in all_audio_streams if s not in streams_to_normalize
+            ]
+        else:
+            streams_to_passthrough = []
+
         # map metadata, only if needed
         if self.ffmpeg_normalize.metadata_disable:
             cmd.extend(["-map_metadata", "-1"])
@@ -1084,6 +1099,20 @@ class MediaFile:
             for stream_type in output_stream_types:
                 stream_key = stream_type[0]
                 if stream_type not in self.streams:
+                    continue
+                if stream_type == "audio":
+                    # output audio is the normalized streams, then the
+                    # passthrough ones, which need not be the first input
+                    # streams, so take the tags from the stream itself
+                    for idx, audio_stream in enumerate(
+                        streams_to_normalize + streams_to_passthrough
+                    ):
+                        cmd.extend(
+                            [
+                                f"-map_metadata:s:a:{idx}",
+                                f"0:s:{audio_stream.stream_id}",
+                            ]
+                        )
                     continue
                 for idx, _ in enumerate(self.streams[stream_type].items()):
                     cmd.extend(
@@ -1111,21 +1140,6 @@ class MediaFile:
                     _logger.warning(
                         f"The chosen output extension {self.output_ext} does not support video/cover art. It will be disabled."
                     )
-
-        # Determine streams to normalize and passthrough
-        streams_to_normalize = self._get_streams_to_normalize()
-        all_audio_streams = list(self.streams["audio"].values())
-
-        # Determine which streams to passthrough
-        if self.ffmpeg_normalize.keep_other_audio and (
-            self.ffmpeg_normalize.audio_streams is not None
-            or self.ffmpeg_normalize.audio_default_only
-        ):
-            streams_to_passthrough = [
-                s for s in all_audio_streams if s not in streams_to_normalize
-            ]
-        else:
-            streams_to_passthrough = []
 
         # ... and map the output of the normalization filters
         for ol in output_labels:
