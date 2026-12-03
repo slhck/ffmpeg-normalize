@@ -363,6 +363,9 @@ class AudioStream(MediaStream):
         """
         if not self.bit_depth:
             return "pcm_s16le"
+        elif self.is_float and self.bit_depth in [32, 64]:
+            # keep float sources in float, so gain above 0 dBFS does not clip
+            return f"pcm_f{self.bit_depth}le"
         elif self.bit_depth <= 8:
             return "pcm_s8"
         elif self.bit_depth in [16, 24, 32, 64]:
