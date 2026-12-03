@@ -652,6 +652,11 @@ class TestFFmpegNormalize:
         # the null device exists, but must not be skipped as an existing output
         assert len(json.loads(stdout)) == 1
 
+    def test_extension_with_leading_dot(self, tmp_path):
+        ffmpeg_normalize_call(["tests/test.m4a", "-of", str(tmp_path), "-ext", ".wav"])
+
+        assert os.listdir(tmp_path) == ["test.wav"]
+
     def test_mkv_keeps_attachments(self, tmp_path):
         font = tmp_path / "font.ttf"
         font.write_bytes(b"not really a font")

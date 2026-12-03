@@ -820,6 +820,9 @@ def main() -> None:
             error(f"Could not parse extra_options: {e}")
         return ret
 
+    # accept "-ext .flac" as well as "-ext flac"
+    cli_args.extension = cli_args.extension.lstrip(".")
+
     # parse extra options
     extra_input_options = _split_options(cli_args.extra_input_options)
     extra_output_options = _split_options(cli_args.extra_output_options)

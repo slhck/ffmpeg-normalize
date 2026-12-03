@@ -324,7 +324,7 @@ class FFmpegNormalize:
         self.post_filter = post_filter
 
         self.output_format = output_format
-        self.extension = extension
+        self.extension = extension.lstrip(".")
         self.dry_run = dry_run
         self.debug = debug
         self.progress = progress
