@@ -1243,6 +1243,15 @@ class MediaFile:
                 # drop it from the copy (keeping any other flags, e.g. comment)
                 # to avoid players picking the un-normalized original
                 cmd.extend([f"-disposition:a:{output_audio_idx}", "-default"])
+                # per-stream metadata mapping above turns off ffmpeg's automatic
+                # copying of stream tags, so map the copy's tags explicitly
+                if not self.ffmpeg_normalize.metadata_disable:
+                    cmd.extend(
+                        [
+                            f"-map_metadata:s:a:{output_audio_idx}",
+                            f"0:s:a:{index}",
+                        ]
+                    )
                 output_audio_idx += 1
 
         # extra options (if any)
