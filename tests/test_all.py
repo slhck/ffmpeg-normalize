@@ -536,6 +536,45 @@ class TestFFmpegNormalize:
         # no stream is default, so none may be selected for normalization
         assert "No audio streams with 'default' disposition found" in stderr
 
+    @pytest.mark.parametrize("normalization_type", ["peak", "rms"])
+    def test_silent_input_stays_silent(self, tmp_path, normalization_type):
+        track = tmp_path / "silent.wav"
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "anullsrc=d=2",
+                "-c:a",
+                "pcm_f32le",
+                str(track),
+            ]
+        )
+        output = tmp_path / "out.wav"
+
+        ffmpeg_normalize_call(
+            [
+                str(track),
+                "-nt",
+                normalization_type,
+                "-c:a",
+                "pcm_f32le",
+                "-o",
+                str(output),
+            ]
+        )
+
+        stats = subprocess.run(
+            ["ffmpeg", "-i", str(output), "-af", "astats", "-f", "null", "-"],
+            capture_output=True,
+            text=True,
+        ).stderr
+        # an infinite gain would turn the silent samples into NaN
+        assert "Peak level dB: -inf" in stats
+
     def test_mkv_keeps_attachments(self, tmp_path):
         font = tmp_path / "font.ttf"
         font.write_bytes(b"not really a font")

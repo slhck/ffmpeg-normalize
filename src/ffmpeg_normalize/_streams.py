@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
 from typing import TYPE_CHECKING, Iterator, Literal, TypedDict, cast
@@ -948,6 +949,16 @@ class AudioStream(MediaStream):
             raise FFmpegNormalizeError(
                 "Can only set adjustment for peak and RMS normalization"
             )
+
+        # silent input measures as -inf dB, which would give an infinite gain
+        # (or NaN in batch mode) and turn the output into NaN samples
+        if not math.isfinite(adjustment):
+            _logger.warning(
+                f"{self.media_file.input_file}: Stream {self.stream_id} is silent, "
+                "leaving its volume unchanged"
+            )
+            self.applied_gain = 0.0
+            return "volume=0dB"
 
         _logger.info(
             f"Adjusting stream {self.stream_id} by {adjustment} dB to reach {target_level}"
