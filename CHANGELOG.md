@@ -1,3 +1,14 @@
+## [1.45.5] - 2026-12-03
+
+### 🐛 Bug Fixes
+
+- Keep each audio stream's own tags when selecting streams (#329)
+- Keep tags on original audio copies
+
+### ⚙️ Miscellaneous Tasks
+
+- *(ci)* Update FFmpeg to 9.1
+- Bump version to 1.45.5
 ## [1.45.4] - 2026-11-28
 
 ### 🐛 Bug Fixes
