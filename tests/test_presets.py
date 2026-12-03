@@ -215,6 +215,29 @@ class TestPresetsCLI:
         # logged once, so the log handler was not added twice
         assert result.stderr.count("Applied preset 'chatty'") == 1
 
+    def test_preset_progress_respects_quiet(self, tmp_path):
+        """A built-in preset's progress setting does not override -q."""
+        output = tmp_path / "out.mkv"
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "ffmpeg_normalize",
+                "tests/test.mp3",
+                "--preset",
+                "podcast",
+                "-q",
+                "-o",
+                str(output),
+            ],
+            capture_output=True,
+            text=True,
+            cwd=Path(__file__).parent.parent,
+        )
+
+        assert result.returncode == 0
+        assert result.stderr == ""
+
     def test_apply_podcast_preset_dry_run(self):
         """Test applying podcast preset with dry-run."""
         test_file = Path(__file__).parent / "test.mp3"

@@ -65,7 +65,7 @@ Do not run normalization, only print what would be done
 
 Show progress bars for files and streams.
 
-Enabled by default when stderr is an interactive terminal and `--quiet` is not set; disabled otherwise (e.g. in scripts or when output is redirected). Use this option to force progress output.
+Enabled by default when stderr is an interactive terminal and `--quiet` is not set; disabled otherwise (e.g. in scripts or when output is redirected). Use this option to force progress output. A preset that sets `"progress": true` does not force it; it follows the same default.
 
 ### `--no-progress`
 

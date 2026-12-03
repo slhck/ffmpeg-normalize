@@ -838,8 +838,10 @@ def main() -> None:
 
     # Show progress bars by default only in interactive terminals, so that
     # scripts and redirected output are not cluttered with them.
+    # A preset may enable them too, but only --progress on the command line
+    # forces them for non-interactive or quiet runs.
     progress = cli_args.progress
-    if progress is None:
+    if progress is None or (progress and "progress" not in vars(explicit_args)):
         progress = sys.stderr.isatty() and not cli_args.quiet
 
     try:
