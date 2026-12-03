@@ -177,6 +177,17 @@ def test_output_aliases_are_rejected(tmp_path, link_type):
         )
 
 
+def test_outputs_differing_in_case_collide_on_case_insensitive_fs(tmp_path):
+    (tmp_path / "probe").touch()
+    if not (tmp_path / "PROBE").exists():
+        pytest.skip("filesystem is case-sensitive")
+    with pytest.raises(FFmpegNormalizeError, match="Output collision"):
+        FFmpegNormalize.validate_output_files(
+            [str(tmp_path / "a.wav"), str(tmp_path / "b.wav")],
+            [str(tmp_path / "OUT.wav"), str(tmp_path / "out.wav")],
+        )
+
+
 def test_in_place_and_null_outputs_are_allowed(tmp_path):
     source = str(tmp_path / "source.wav")
     FFmpegNormalize.validate_output_files([source], [source])

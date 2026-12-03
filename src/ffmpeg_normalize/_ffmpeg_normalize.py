@@ -454,10 +454,22 @@ class FFmpegNormalize:
         normalized in place and multiple outputs to the null device.
         """
 
+        def is_case_insensitive(directory: str) -> bool:
+            # e.g. the default filesystems on macOS and Windows
+            swapped = directory.swapcase()
+            return (
+                swapped != directory
+                and os.path.exists(swapped)
+                and os.path.samefile(directory, swapped)
+            )
+
         def path_keys(path: str) -> list[str | tuple[int, int]]:
-            keys: list[str | tuple[int, int]] = [
-                os.path.normcase(os.path.realpath(path))
-            ]
+            real_path = os.path.normcase(os.path.realpath(path))
+            directory, name = os.path.split(real_path)
+            if os.path.isdir(directory) and is_case_insensitive(directory):
+                # files that differ only in case are the same file here
+                real_path = os.path.join(directory, name.casefold())
+            keys: list[str | tuple[int, int]] = [real_path]
             if os.path.exists(path):
                 stat = os.stat(path)
                 keys.append((stat.st_dev, stat.st_ino))
