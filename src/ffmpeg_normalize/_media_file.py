@@ -703,7 +703,10 @@ class MediaFile:
         input_file_ext = os.path.splitext(self.input_file)[1].lower()
         if input_file_ext == ".mp3":
             mp3 = MP3(self.input_file, ID3=ID3)
-            if not mp3.tags:
+            # files without an ID3 tag need one before tags can be written
+            if mp3.tags is None:
+                mp3.add_tags()
+            if mp3.tags is None:
                 return
             mp3.tags.add(
                 TXXX(desc="REPLAYGAIN_TRACK_GAIN", text=[f"{track_gain:.2f} dB"])
@@ -712,9 +715,10 @@ class MediaFile:
             mp3.save()
         elif input_file_ext in [".mp4", ".m4a", ".m4v", ".mov"]:
             mp4 = MP4(self.input_file)
-            if not mp4.tags:
+            # an existing but empty tag is falsy, and add_tags() would reject it
+            if mp4.tags is None:
                 mp4.add_tags()
-            if not mp4.tags:
+            if mp4.tags is None:
                 return
             mp4.tags["----:com.apple.iTunes:REPLAYGAIN_TRACK_GAIN"] = [
                 f"{track_gain:.2f} dB".encode()

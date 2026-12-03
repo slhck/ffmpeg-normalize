@@ -1223,6 +1223,35 @@ class TestFFmpegNormalize:
         assert tags is not None
         assert "TXXX:REPLAYGAIN_TRACK_GAIN" in tags
 
+    def test_replaygain_mp3_without_id3_tag(self, tmp_path):
+        from mutagen.id3 import ID3
+        from mutagen.mp3 import MP3
+
+        track = tmp_path / "notag.mp3"
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=d=3",
+                "-c:a",
+                "libmp3lame",
+                "-id3v2_version",
+                "0",
+                str(track),
+            ]
+        )
+        assert MP3(str(track), ID3=ID3).tags is None
+
+        ffmpeg_normalize_call([str(track), "--replaygain"])
+
+        tags = MP3(str(track), ID3=ID3).tags
+        assert tags is not None
+        assert "TXXX:REPLAYGAIN_TRACK_GAIN" in tags
+
     def test_audio_streams_single(self):
         """Test normalizing only a single audio stream"""
         ffmpeg_normalize_call(["tests/test.mp4", "-as", "1", "-nt", "ebu"])
