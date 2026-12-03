@@ -1,3 +1,36 @@
+## [1.46.0] - 2026-12-03
+
+### 🐛 Bug Fixes
+
+- Match second-pass loudnorm stats to their streams
+- Read default flags from input streams only
+- Leave silent streams unchanged in peak/RMS mode
+- Keep float PCM input in float by default
+- Write 8-bit input as unsigned PCM
+- Use big-endian PCM for AIFF output
+- Match ReplayGain file extensions case-insensitively
+- Write ReplayGain tags to MP3s without ID3 tag
+- Do not skip null device output as existing
+- Parse sample rates like 48k instead of crashing
+- Refuse batch runs with existing outputs
+- Detect output collisions differing only in case
+- Apply logging options from presets
+- Keep preset progress bars out of quiet runs
+- Accept output extensions with a leading dot
+- Warn about missing output names for input lists
+- Convert preset values to the option types
+- Keep loudness range target per stream
+- Leave unmeasurable EBU streams unchanged
+- Compute Opus R128 gain relative to -23 LUFS
+
+### 📚 Documentation
+
+- Describe preset value types
+- Add bug sweep to what's new
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.46.0
 ## [1.45.5] - 2026-12-03
 
 ### 🐛 Bug Fixes
