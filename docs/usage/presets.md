@@ -119,6 +119,8 @@ Boolean options should be `true` in the JSON:
 
 Note: It's not required to include options that are `false` because they are the default.
 
+Numbers can be given as JSON numbers or as strings (`-16` or `"-16"`). Options that take a list on the command line can be given as JSON arrays, for example `"audio-streams": [1, 2]` or `"extra-output-options": ["-ar", "48000"]`.
+
 ### Example: Custom Voice Preset
 
 Create a file `~/.config/ffmpeg-normalize/presets/voice.json`:
