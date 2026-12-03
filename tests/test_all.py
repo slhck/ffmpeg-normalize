@@ -500,6 +500,42 @@ class TestFFmpegNormalize:
                 stream["ebu_pass1"]["input_i"], abs=0.5
             )
 
+    def test_audio_default_only_without_default_track(self, tmp_path):
+        track = tmp_path / "track.mkv"
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=f=440:d=3",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=f=880:d=3",
+                "-map",
+                "0",
+                "-map",
+                "1",
+                "-c:a",
+                "aac",
+                "-disposition:a:0",
+                "0",
+                "-disposition:a:1",
+                "0",
+                str(track),
+            ]
+        )
+
+        _, stderr = ffmpeg_normalize_call(
+            [str(track), "--audio-default-only", "-n", "-o", "out.mkv"]
+        )
+
+        # no stream is default, so none may be selected for normalization
+        assert "No audio streams with 'default' disposition found" in stderr
+
     def test_mkv_keeps_attachments(self, tmp_path):
         font = tmp_path / "font.ttf"
         font.write_bytes(b"not really a font")

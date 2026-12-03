@@ -158,6 +158,12 @@ class MediaFile:
         _logger.debug(output)
 
         output_lines = [line.strip() for line in output.split("\n")]
+        # only look at the input streams: in the output section, ffmpeg marks
+        # the first stream of each type as default if no input stream is
+        for index, line in enumerate(output_lines):
+            if line.startswith(("Stream mapping:", "Output #")):
+                output_lines = output_lines[:index]
+                break
 
         # First pass: parse disposition flags for each stream
         stream_dispositions: dict[int, bool] = {}
