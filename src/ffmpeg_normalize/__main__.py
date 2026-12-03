@@ -896,13 +896,6 @@ def main() -> None:
     except FFmpegNormalizeError as e:
         error(e)
 
-    if cli_args.output and len(cli_args.input) > len(cli_args.output):
-        _logger.warning(
-            "There are more input files than output file names given. "
-            "Please specify one output file name per input file using -o <output1> <output2> ... "
-            "Will apply default file naming for the remaining ones."
-        )
-
     # Collect input files from positional args and --input-list
     input_files = list(cli_args.input) if cli_args.input else []
     if cli_args.input_list:
@@ -920,6 +913,13 @@ def main() -> None:
             "Run [bold cyan]ffmpeg-normalize --help[/bold cyan] to see all options."
         )
         sys.exit(1)
+
+    if cli_args.output and len(input_files) > len(cli_args.output):
+        _logger.warning(
+            "There are more input files than output file names given. "
+            "Please specify one output file name per input file using -o <output1> <output2> ... "
+            "Will apply default file naming for the remaining ones."
+        )
 
     # Validate all input files upfront before processing
     _logger.debug("Validating all input files before processing...")

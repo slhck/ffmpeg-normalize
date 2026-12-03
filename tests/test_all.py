@@ -657,6 +657,16 @@ class TestFFmpegNormalize:
 
         assert os.listdir(tmp_path) == ["test.wav"]
 
+    def test_input_list_warns_about_missing_output_names(self, tmp_path):
+        input_list = tmp_path / "list.txt"
+        input_list.write_text("tests/test.m4a\ntests/test_loud.m4a\n")
+
+        _, stderr = ffmpeg_normalize_call(
+            ["--input-list", str(input_list), "-o", str(tmp_path / "one.wav"), "-n"]
+        )
+
+        assert "more input files than output file names" in stderr
+
     def test_mkv_keeps_attachments(self, tmp_path):
         font = tmp_path / "font.ttf"
         font.write_bytes(b"not really a font")
