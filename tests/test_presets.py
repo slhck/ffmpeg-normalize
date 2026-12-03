@@ -171,6 +171,35 @@ class TestPresetManager:
         assert args.target_level == -20.0
         assert args.batch is True
 
+    def test_merge_preset_converts_value_types(self):
+        """Preset values get the types the CLI would give them."""
+        from ffmpeg_normalize.__main__ import create_parser
+
+        parser = create_parser()
+        args = parser.parse_args([])
+        preset = {
+            "target-level": "-16",
+            "audio-streams": [1, 2],
+            "extra-output-options": ["-ar", "48000"],
+        }
+
+        PresetManager().merge_preset_with_args(preset, args, set(), parser)
+
+        assert args.target_level == -16.0
+        assert args.audio_streams == "1,2"
+        assert json.loads(args.extra_output_options) == ["-ar", "48000"]
+
+    def test_merge_preset_rejects_invalid_value(self):
+        from ffmpeg_normalize.__main__ import create_parser
+
+        parser = create_parser()
+        args = parser.parse_args([])
+
+        with pytest.raises(ValueError, match="target-level"):
+            PresetManager().merge_preset_with_args(
+                {"target-level": "loud"}, args, set(), parser
+            )
+
 
 class TestPresetsCLI:
     """Tests for preset functionality via CLI."""

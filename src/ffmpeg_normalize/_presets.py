@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import os
@@ -169,7 +170,11 @@ class PresetManager:
         return preset_data
 
     def merge_preset_with_args(
-        self, preset_data: dict[str, Any], cli_args: Any, explicit_args: set[str]
+        self,
+        preset_data: dict[str, Any],
+        cli_args: Any,
+        explicit_args: set[str],
+        parser: argparse.ArgumentParser | None = None,
     ) -> None:
         """Apply preset values only to options omitted from the command line.
 
@@ -177,7 +182,13 @@ class PresetManager:
             preset_data: Preset configuration.
             cli_args: Parsed arguments, including defaults; modified in place.
             explicit_args: Argument destinations explicitly supplied by the user.
+            parser: The CLI parser. If given, preset values are converted to
+                the option's type, as if they had been given on the command line.
+
+        Raises:
+            ValueError: If a preset value cannot be converted to the option's type.
         """
+        actions = {action.dest: action for action in parser._actions} if parser else {}
         for key, value in preset_data.items():
             attr_name = key.replace("-", "_")
             if not hasattr(cli_args, attr_name):
@@ -185,9 +196,32 @@ class PresetManager:
                     f"Preset option '{key}' is not a valid ffmpeg-normalize option. Skipping."
                 )
                 continue
+            if attr_name in actions:
+                value = self._convert_preset_value(key, value, actions[attr_name])
             if attr_name not in explicit_args:
                 setattr(cli_args, attr_name, value)
                 _logger.debug(f"Applied preset option '{key}' = {value}")
+
+    @staticmethod
+    def _convert_preset_value(key: str, value: Any, action: argparse.Action) -> Any:
+        """Convert a JSON preset value to what the CLI option would produce."""
+        # list values for options that take one string on the command line
+        if isinstance(value, list) and action.nargs is None:
+            if action.dest.startswith("extra_"):
+                # extra options accept a JSON list
+                value = json.dumps([str(v) for v in value])
+            else:
+                # e.g. audio streams, which are comma-separated
+                value = ",".join(str(v) for v in value)
+        convert = action.type
+        if isinstance(value, str) and (convert is int or convert is float):
+            try:
+                value = convert(value)
+            except ValueError:
+                raise ValueError(
+                    f"Invalid value for preset option '{key}': {value!r}"
+                ) from None
+        return value
 
     def validate_preset(self, preset_name: str) -> tuple[bool, str]:
         """Validate that a preset file exists and is valid.

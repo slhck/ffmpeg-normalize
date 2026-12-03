@@ -788,7 +788,7 @@ def main() -> None:
             preset_data = preset_manager.load_preset(cli_args.preset)
             _logger.debug(f"Loaded preset '{cli_args.preset}': {preset_data}")
             preset_manager.merge_preset_with_args(
-                preset_data, cli_args, set(vars(explicit_args))
+                preset_data, cli_args, set(vars(explicit_args)), parser
             )
             # the preset may set verbose, quiet or debug
             setup_cli_logger(arguments=cli_args)
