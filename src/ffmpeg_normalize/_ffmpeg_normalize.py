@@ -34,6 +34,35 @@ _logger = logging.getLogger(__name__)
 NORMALIZATION_TYPES = ("ebu", "rms", "peak")
 
 
+def parse_sample_rate(sample_rate: object) -> int:
+    """
+    Parse a sample rate given as a number or a string such as "48000",
+    "44100.0", "48k" or "44.1k".
+
+    Args:
+        sample_rate (object): The sample rate to parse
+
+    Returns:
+        int: The sample rate in Hz
+
+    Raises:
+        FFmpegNormalizeError: If the sample rate is not a positive whole number of Hz
+    """
+    value = str(sample_rate).strip()
+    multiplier = 1
+    if value.lower().endswith("k"):
+        value, multiplier = value[:-1], 1000
+    try:
+        rate = float(value) * multiplier
+    except ValueError:
+        rate = math.nan
+    if not math.isfinite(rate) or rate <= 0 or rate != int(rate):
+        raise FFmpegNormalizeError(
+            f"Invalid sample rate {sample_rate!r}, expected a value in Hz such as 48000 or 48k"
+        )
+    return int(rate)
+
+
 def check_range(number: object, min_r: float, max_r: float, name: str = "") -> float:
     """
     Checks if "number" is an int or float and is between min_r (inclusive)
@@ -268,7 +297,9 @@ class FFmpegNormalize:
 
         self.dual_mono = dual_mono
         self.dynamic = dynamic
-        self.sample_rate = None if sample_rate is None else int(sample_rate)
+        self.sample_rate = (
+            None if sample_rate is None else parse_sample_rate(sample_rate)
+        )
         self.audio_channels = None if audio_channels is None else int(audio_channels)
 
         self.audio_codec = audio_codec

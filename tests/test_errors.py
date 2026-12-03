@@ -84,3 +84,49 @@ def test_cli_reports_ffmpeg_error_once(tmp_path):
     assert "Stream #0" not in result.stderr
     assert "1 of 1 file(s) failed to process: tests/test.m4a" in result.stderr
     assert "--debug" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        (48000, 48000),
+        ("48000", 48000),
+        ("44100.0", 44100),
+        ("48k", 48000),
+        ("44.1k", 44100),
+    ],
+)
+def test_parse_sample_rate(value, expected):
+    from ffmpeg_normalize._ffmpeg_normalize import parse_sample_rate
+
+    assert parse_sample_rate(value) == expected
+
+
+@pytest.mark.parametrize("value", ["abc", "0", "-48000", "44100.5", "nan", "inf"])
+def test_parse_sample_rate_rejects_invalid(value):
+    from ffmpeg_normalize._errors import FFmpegNormalizeError
+    from ffmpeg_normalize._ffmpeg_normalize import parse_sample_rate
+
+    with pytest.raises(FFmpegNormalizeError):
+        parse_sample_rate(value)
+
+
+def test_cli_reports_invalid_sample_rate(tmp_path):
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ffmpeg_normalize",
+            "tests/test.m4a",
+            "-ar",
+            "fast",
+            "-o",
+            str(tmp_path / "out.wav"),
+        ],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode != 0
+    assert "Invalid sample rate" in result.stderr
+    assert "Traceback" not in result.stderr
