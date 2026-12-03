@@ -1701,6 +1701,30 @@ class TestPrintSummary:
         gains = {row[-2] for row in _summary_table(stderr)}
         assert len(gains) == 1
 
+    def test_batch_mode_refuses_existing_outputs(self, tmp_path):
+        args = [
+            "tests/test_loud.m4a",
+            "tests/test_quiet.m4a",
+            "-of",
+            str(tmp_path),
+            "-ext",
+            "wav",
+            "-nt",
+            "peak",
+            "--batch",
+        ]
+        ffmpeg_normalize_call(args)
+        (tmp_path / "test_quiet.wav").unlink()
+        loud_mtime = os.path.getmtime(tmp_path / "test_loud.wav")
+
+        # re-running would compute the batch reference from the quiet file
+        # alone, so it must refuse instead of skipping the existing output
+        _, stderr = ffmpeg_normalize_call(args)
+
+        assert "output files already exist" in stderr
+        assert not (tmp_path / "test_quiet.wav").exists()
+        assert os.path.getmtime(tmp_path / "test_loud.wav") == loud_mtime
+
     def test_lower_only_shows_zero_gain(self, tmp_path):
         _, stderr = ffmpeg_normalize_call(
             [

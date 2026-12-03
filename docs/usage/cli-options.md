@@ -199,7 +199,7 @@ Preserve relative loudness between files (album mode).
 
 When operating on a group of unrelated files, you usually want all of them at the same level. However, a group of music files all from the same album is generally meant to be listened to at the relative volumes they were recorded at. In batch mode, all the specified files are considered to be part of a single album and their relative volumes are preserved. RMS mode targets the average level, reducing the shared gain if needed to avoid sample clipping. Peak mode sets the loudest sample across the album to the target level. With `--lower-only`, the shared gain cannot be positive.
 
-Batch mode works with all normalization types (EBU, RMS, peak).
+Batch mode works with all normalization types (EBU, RMS, peak). Since the gain depends on all files together, batch mode stops with an error if any output file already exists, instead of skipping it. Use `-f` to overwrite existing outputs.
 
 Example: `ffmpeg-normalize album/*.flac --batch -nt rms -t -20`
 

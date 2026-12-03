@@ -953,6 +953,22 @@ def main() -> None:
     except FFmpegNormalizeError as e:
         error(e)
 
+    # in batch mode, the gain of each file depends on all files, so skipping
+    # existing outputs would silently change the gain of the remaining ones
+    if cli_args.batch and not cli_args.force and not cli_args.replaygain:
+        existing = [
+            output_file
+            for output_file in output_files
+            if os.path.exists(output_file)
+            and os.path.realpath(output_file) != os.path.realpath(os.devnull)
+        ]
+        if existing:
+            error(
+                "Batch mode needs to process all files together, but these "
+                f"output files already exist: {', '.join(existing)}. "
+                "Use -f to overwrite them."
+            )
+
     for input_file, output_file in zip(input_files, output_files):
         if (
             os.path.exists(output_file)
