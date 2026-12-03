@@ -1370,13 +1370,13 @@ class MediaFile:
                                 f"To avoid this, raise --true-peak (-tp) to at least {min_tp:.1f}, "
                                 f"or lower the target level (-t) to at most {max_target:.1f}."
                             )
-                        elif (
-                            pass1_stats["input_lra"]
-                            > self.ffmpeg_normalize.loudness_range_target
+                        elif pass1_stats["input_lra"] > (
+                            lra_target := audio_stream.loudness_range_target
+                            or self.ffmpeg_normalize.loudness_range_target
                         ):
                             reason = (
                                 f" Reason: the input loudness range ({pass1_stats['input_lra']:.2f} LU) "
-                                f"exceeds the target ({self.ffmpeg_normalize.loudness_range_target:.2f} LU). "
+                                f"exceeds the target ({lra_target:.2f} LU). "
                                 "Consider raising the target loudness range or using "
                                 "--keep-loudness-range-target / --keep-lra-above-loudness-range-target."
                             )

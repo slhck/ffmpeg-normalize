@@ -667,6 +667,43 @@ class TestFFmpegNormalize:
 
         assert "more input files than output file names" in stderr
 
+    def test_keep_lra_above_target_is_per_file(self, tmp_path):
+        from ffmpeg_normalize import FFmpegNormalize
+
+        wide = tmp_path / "wide.wav"
+        narrow = tmp_path / "narrow.wav"
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "anoisesrc=d=20:a=0.5,volume='pow(10,-t/20)':eval=frame",
+                str(wide),
+            ]
+        )
+        subprocess.check_call(
+            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=5", str(narrow)]
+        )
+
+        normalizer = FFmpegNormalize(keep_lra_above_loudness_range_target=True)
+        normalizer.add_media_file(str(wide), str(tmp_path / "wide_out.wav"))
+        normalizer.add_media_file(str(narrow), str(tmp_path / "narrow_out.wav"))
+        normalizer.run_normalization()
+        # the shared setting must stay as configured
+        assert normalizer.loudness_range_target == 7.0
+
+        wide_stream, narrow_stream = (
+            next(iter(media_file.streams["audio"].values()))
+            for media_file in normalizer.media_files
+        )
+        assert wide_stream.loudness_range_target is not None
+        assert wide_stream.loudness_range_target > 7.0
+        # the wide file's range must not carry over to the next file
+        assert narrow_stream.loudness_range_target == 7.0
+
     def test_mkv_keeps_attachments(self, tmp_path):
         font = tmp_path / "font.ttf"
         font.write_bytes(b"not really a font")

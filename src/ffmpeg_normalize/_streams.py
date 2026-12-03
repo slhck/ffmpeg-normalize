@@ -190,6 +190,8 @@ class AudioStream(MediaStream):
         # Stays None for EBU, where the gain is derived from the second pass stats.
         self.applied_gain: float | None = None
         self.verification_target_level: float | None = None
+        # loudness range target used for this stream in the second pass
+        self.loudness_range_target: float | None = None
         self.verification: VerificationResult | None = None
 
         self.sample_rate = sample_rate
@@ -776,6 +778,10 @@ class AudioStream(MediaStream):
 
         will_use_dynamic_mode: bool = self.media_file.ffmpeg_normalize.dynamic
 
+        # per stream, so a stream that keeps its own range does not change the
+        # target for the streams and files processed after it
+        loudness_range_target = self.media_file.ffmpeg_normalize.loudness_range_target
+
         if self.media_file.ffmpeg_normalize.keep_loudness_range_target:
             _logger.debug(
                 "Keeping target loudness range in second pass loudnorm filter"
@@ -787,34 +793,33 @@ class AudioStream(MediaStream):
                     f"({input_lra}), capping to allowed range"
                 )
 
-            self.media_file.ffmpeg_normalize.loudness_range_target = self._constrain(
+            loudness_range_target = self._constrain(
                 self.loudness_statistics["ebu_pass1"]["input_lra"], 1, 50
             )
 
         if self.media_file.ffmpeg_normalize.keep_lra_above_loudness_range_target:
             if (
                 self.loudness_statistics["ebu_pass1"]["input_lra"]
-                <= self.media_file.ffmpeg_normalize.loudness_range_target
+                <= loudness_range_target
             ):
                 _logger.debug(
                     "Setting loudness range target in second pass loudnorm filter"
                 )
             else:
-                self.media_file.ffmpeg_normalize.loudness_range_target = (
-                    self.loudness_statistics["ebu_pass1"]["input_lra"]
+                loudness_range_target = self._constrain(
+                    self.loudness_statistics["ebu_pass1"]["input_lra"], 1, 50
                 )
                 _logger.debug(
                     "Keeping target loudness range in second pass loudnorm filter"
                 )
 
         if (
-            self.media_file.ffmpeg_normalize.loudness_range_target
-            < self.loudness_statistics["ebu_pass1"]["input_lra"]
+            loudness_range_target < self.loudness_statistics["ebu_pass1"]["input_lra"]
             and not will_use_dynamic_mode
         ):
             _logger.warning(
                 f"{self.media_file.input_file}: Input file had loudness range of {self.loudness_statistics['ebu_pass1']['input_lra']}. "
-                f"This is larger than the loudness range target ({self.media_file.ffmpeg_normalize.loudness_range_target}). "
+                f"This is larger than the loudness range target ({loudness_range_target}). "
                 "Normalization will revert to dynamic mode. Choose a higher target loudness range if you want linear normalization. "
                 "Alternatively, use the --keep-loudness-range-target or --keep-lra-above-loudness-range-target option to keep the target loudness range from "
                 "the input."
@@ -887,7 +892,7 @@ class AudioStream(MediaStream):
 
         opts = {
             "i": target_level,
-            "lra": self.media_file.ffmpeg_normalize.loudness_range_target,
+            "lra": loudness_range_target,
             "tp": self.media_file.ffmpeg_normalize.true_peak,
             "offset": self._constrain(target_offset, -99, 99, name="target_offset"),
             "measured_i": self._constrain(stats["input_i"], -99, 0, name="input_i"),
@@ -906,6 +911,7 @@ class AudioStream(MediaStream):
             opts["dual_mono"] = "true"
 
         self.verification_target_level = target_level
+        self.loudness_range_target = loudness_range_target
         return "loudnorm=" + dict_to_filter_opts(opts)
 
     def get_second_pass_opts_peakrms(self, batch_reference: float | None = None) -> str:
