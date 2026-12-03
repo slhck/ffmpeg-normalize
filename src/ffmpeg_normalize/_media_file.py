@@ -700,7 +700,7 @@ class MediaFile:
         """
         _logger.debug(f"Writing ReplayGain tags to {self.input_file}")
 
-        input_file_ext = os.path.splitext(self.input_file)[1]
+        input_file_ext = os.path.splitext(self.input_file)[1].lower()
         if input_file_ext == ".mp3":
             mp3 = MP3(self.input_file, ID3=ID3)
             if not mp3.tags:
@@ -758,7 +758,7 @@ class MediaFile:
         """
         _logger.debug(f"Stripping ReplayGain tags from {output_file}")
 
-        output_file_ext = os.path.splitext(output_file)[1]
+        output_file_ext = os.path.splitext(output_file)[1].lower()
         if output_file_ext == ".mp3":
             try:
                 mp3 = MP3(output_file, ID3=ID3)

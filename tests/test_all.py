@@ -1206,6 +1206,23 @@ class TestFFmpegNormalize:
             for file in REPLAYGAIN_FILES:
                 subprocess.run(["git", "checkout", file], check=False)
 
+    def test_replaygain_uppercase_extension(self, tmp_path):
+        from mutagen.id3 import ID3
+        from mutagen.mp3 import MP3
+
+        track = tmp_path / "TEST.MP3"
+        shutil.copy("tests/test.mp3", track)
+        mp3 = MP3(str(track), ID3=ID3)
+        assert mp3.tags is not None
+        mp3.tags.delall("TXXX")
+        mp3.save()
+
+        ffmpeg_normalize_call([str(track), "--replaygain"])
+
+        tags = MP3(str(track), ID3=ID3).tags
+        assert tags is not None
+        assert "TXXX:REPLAYGAIN_TRACK_GAIN" in tags
+
     def test_audio_streams_single(self):
         """Test normalizing only a single audio stream"""
         ffmpeg_normalize_call(["tests/test.mp4", "-as", "1", "-nt", "ebu"])
