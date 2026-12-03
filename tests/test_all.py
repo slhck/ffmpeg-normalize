@@ -644,6 +644,14 @@ class TestFFmpegNormalize:
         expected = codec.replace("le", "be")
         assert _get_stream_info(str(output))[0]["codec_name"] == expected
 
+    def test_null_device_output_without_force(self):
+        stdout, _ = ffmpeg_normalize_call(
+            ["tests/test.m4a", "-o", os.devnull, "-ofmt", "null", "-p"]
+        )
+
+        # the null device exists, but must not be skipped as an existing output
+        assert len(json.loads(stdout)) == 1
+
     def test_mkv_keeps_attachments(self, tmp_path):
         font = tmp_path / "font.ttf"
         font.write_bytes(b"not really a font")

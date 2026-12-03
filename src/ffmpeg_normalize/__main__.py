@@ -956,6 +956,8 @@ def main() -> None:
     for input_file, output_file in zip(input_files, output_files):
         if (
             os.path.exists(output_file)
+            # the null device always exists, but writing to it is harmless
+            and os.path.realpath(output_file) != os.path.realpath(os.devnull)
             and not cli_args.force
             and not cli_args.replaygain
         ):
