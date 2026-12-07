@@ -1152,6 +1152,18 @@ class TestFFmpegNormalize:
         stdout, _ = ffmpeg_normalize_call(["--version"])
         assert "ffmpeg-normalize v" in stdout
 
+    @pytest.mark.parametrize("flag", ["-h", "--help"])
+    def test_help(self, flag):
+        result = subprocess.run(
+            [sys.executable, "-m", "ffmpeg_normalize", flag],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, result.stderr
+        assert "usage: ffmpeg-normalize" in result.stdout
+        assert "--keep-bit-depth" in result.stdout
+        assert "--no-keep-bit-depth" in result.stdout
+
     def test_progress(self):
         _, stderr = ffmpeg_normalize_call(["tests/test.mp4", "-pr"])
         # Without a terminal, rich prints the final state of the overall bar

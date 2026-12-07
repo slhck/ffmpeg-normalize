@@ -581,10 +581,9 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
         action="store_true",
         help="Copy original, non-normalized audio streams to output file",
     )
-    group_acodec.add_argument(
+    keep_bit_depth = group_acodec.add_argument(
         "--keep-bit-depth",
         action=argparse.BooleanOptionalAction,
-        default=FFmpegNormalize.DEFAULTS["keep_bit_depth"],
         help=textwrap.dedent(
             """\
         Carry the detected input bit depth through to the output encoder
@@ -601,6 +600,9 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
         """
         ),
     )
+    # Python 3.10 adds a help placeholder if the action receives a default.
+    # The parser used for preset merging suppresses defaults after construction.
+    keep_bit_depth.default = FFmpegNormalize.DEFAULTS["keep_bit_depth"]
     group_acodec.add_argument(
         "-prf",
         "--pre-filter",
