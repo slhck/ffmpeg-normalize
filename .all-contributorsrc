@@ -234,6 +234,16 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "Alpenj",
+      "name": "Hyungjoo Jeon",
+      "avatar_url": "https://avatars.githubusercontent.com/u/29724960?v=4",
+      "profile": "https://julianjeonresume.netlify.app",
+      "contributions": [
+        "code",
+        "test"
+      ]
     }
   ],
   "contributorsPerLine": 7,
