@@ -197,7 +197,7 @@ class TestFFmpegNormalize:
         ],
     )
     def test_input_list_encoding(self, tmp_path, encoding):
-        input_file = tmp_path / "Łukasz ✨.mp3"
+        input_file = tmp_path / "Łukasz\u2028✨.mp3"
         shutil.copyfile("tests/test.mp3", input_file)
         input_list_path = tmp_path / "input_list.txt"
         input_list_path.write_bytes(f"{input_file}\r\n".encode(encoding))

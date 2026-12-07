@@ -12,6 +12,7 @@ import os
 import shlex
 import sys
 import textwrap
+from io import StringIO
 from json.decoder import JSONDecodeError
 from typing import NoReturn
 
@@ -48,7 +49,8 @@ def _read_input_list(path: str) -> list[str]:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError:
             text = data.decode(locale.getpreferredencoding(False))
-    return [line.strip() for line in text.splitlines() if line.strip()]
+    with StringIO(text, newline=None) as lines:
+        return [line.strip() for line in lines if line.strip()]
 
 
 class HelpFormatter(RawTextRichHelpFormatter):
