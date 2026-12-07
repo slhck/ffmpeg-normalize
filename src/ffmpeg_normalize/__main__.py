@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import argparse
+import codecs
 
 # Import version from package
 import importlib.metadata
 import json
+import locale
 import logging
 import os
 import shlex
@@ -26,6 +28,27 @@ from ._presets import PresetManager
 __version__ = importlib.metadata.version("ffmpeg-normalize")
 
 _logger = logging.getLogger("ffmpeg_normalize.__main__")
+
+
+def _read_input_list(path: str) -> list[str]:
+    """
+    Read the input file names listed one per line in a text file.
+
+    Lists made on Windows are often not in the locale encoding: Windows
+    PowerShell 5.1 writes UTF-16 with a BOM, and PowerShell 7 and most
+    editors write UTF-8. Detect those first and fall back to the locale
+    encoding, which is what the file was read as before.
+    """
+    with open(path, "rb") as f:
+        data = f.read()
+    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        text = data.decode("utf-16")
+    else:
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = data.decode(locale.getpreferredencoding(False))
+    return [line.strip() for line in text.splitlines() if line.strip()]
 
 
 class HelpFormatter(RawTextRichHelpFormatter):
@@ -901,8 +924,7 @@ def main() -> None:
     if cli_args.input_list:
         if not os.path.exists(cli_args.input_list):
             error(f"Input list file '{cli_args.input_list}' does not exist")
-        with open(cli_args.input_list, "r") as f:
-            input_files.extend([line.strip() for line in f if line.strip()])
+        input_files.extend(_read_input_list(cli_args.input_list))
 
     if not input_files:
         parser.print_usage(sys.stderr)

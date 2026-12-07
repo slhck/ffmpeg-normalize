@@ -185,6 +185,29 @@ class TestFFmpegNormalize:
         assert first_output.is_file()
         assert second_output.is_file()
 
+    @pytest.mark.parametrize(
+        "encoding",
+        [
+            # Windows PowerShell 5.1: `gci -name *.mp3 > filelist.txt`
+            "utf-16",
+            # PowerShell 7 and most editors
+            "utf-8",
+            # Notepad "UTF-8 with BOM"
+            "utf-8-sig",
+        ],
+    )
+    def test_input_list_encoding(self, tmp_path, encoding):
+        input_file = tmp_path / "Łukasz ✨.mp3"
+        shutil.copyfile("tests/test.mp3", input_file)
+        input_list_path = tmp_path / "input_list.txt"
+        input_list_path.write_bytes(f"{input_file}\r\n".encode(encoding))
+        output = tmp_path / "audio.mkv"
+        _, stderr = ffmpeg_normalize_call(
+            ["--input-list", str(input_list_path), "-o", str(output)]
+        )
+        assert "Error" not in stderr
+        assert output.is_file()
+
     def test_no_input_specified(self):
         """Run the CLI with no arguments; should exit with error"""
         _, stderr = ffmpeg_normalize_call([])
