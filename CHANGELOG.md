@@ -1,3 +1,12 @@
+## [1.46.2] - 2026-12-07
+
+### 🐛 Bug Fixes
+
+- *(cli)* Restore help on Python 3.10
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.46.2
 ## [1.46.1] - 2026-12-07
 
 ### 🐛 Bug Fixes
