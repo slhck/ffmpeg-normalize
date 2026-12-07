@@ -1,3 +1,17 @@
+## [1.46.1] - 2026-12-07
+
+### 🐛 Bug Fixes
+
+- Read --input-list files written as UTF-8 or UTF-16
+- *(cli)* Preserve Unicode filename separators
+
+### 📚 Documentation
+
+- *(credits)* Add Alpenj as a contributor
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.46.1
 ## [1.46.0] - 2026-12-03
 
 ### 🐛 Bug Fixes
@@ -506,13 +520,13 @@
 - Update explainer
 ## [1.30.0] - 2024-11-22
 
-### 📚 Documentation
-
-- Add @ahmetsait as a contributor
-
 ### 💼 Other
 
 - `--print-stats` only outputs the last stream
+
+### 📚 Documentation
+
+- Add @ahmetsait as a contributor
 ## [1.29.2] - 2024-11-18
 
 ### 🐛 Bug Fixes
