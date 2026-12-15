@@ -1,3 +1,13 @@
+## [1.46.5] - 2026-12-15
+
+### 🐛 Bug Fixes
+
+- Select the requested track before limiting single-stream output
+
+### ⚙️ Miscellaneous Tasks
+
+- *(ci)* Publish releases to PyPI with OIDC
+- Bump version to 1.46.5
 ## [1.46.4] - 2026-12-15
 
 ### 🐛 Bug Fixes
@@ -552,13 +562,13 @@
 - Update explainer
 ## [1.30.0] - 2024-11-22
 
-### 📚 Documentation
-
-- Add @ahmetsait as a contributor
-
 ### 💼 Other
 
 - `--print-stats` only outputs the last stream
+
+### 📚 Documentation
+
+- Add @ahmetsait as a contributor
 ## [1.29.2] - 2024-11-18
 
 ### 🐛 Bug Fixes
