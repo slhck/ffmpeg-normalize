@@ -1441,6 +1441,22 @@ class TestFFmpegNormalize:
         assert len(stats) == 1
         assert stats[0]["stream_id"] == 1
 
+    def test_selected_stream_for_single_stream_output(self, tmp_path):
+        output = tmp_path / "selected.wav"
+        # Stream 1 is stereo, stream 2 is 5.1.
+        ffmpeg_normalize_call(["tests/test.mp4", "-as", "2", "-o", str(output)])
+        streams = _get_stream_info(str(output))
+        assert len(streams) == 1
+        assert streams[0]["channels"] == 6
+
+    def test_missing_stream_for_single_stream_output(self, tmp_path):
+        output = tmp_path / "selected.wav"
+        _, stderr = ffmpeg_normalize_call(
+            ["tests/test.mp4", "-as", "99", "-o", str(output)]
+        )
+        assert "No audio streams selected" in stderr
+        assert not output.exists()
+
     def test_audio_streams_multiple(self):
         """Test normalizing multiple specific audio streams"""
         ffmpeg_normalize_call(["tests/test.mp4", "-as", "1,2", "-nt", "ebu"])
