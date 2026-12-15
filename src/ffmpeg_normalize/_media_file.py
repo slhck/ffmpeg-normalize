@@ -677,6 +677,13 @@ class MediaFile:
             )
             return
 
+        # The loudnorm parser stores -inf as -99, not a usable gain reference.
+        if input_i <= -99:
+            _logger.warning(
+                f"{self.input_file}: No measurable loudness, skipping ReplayGain tags."
+            )
+            return
+
         track_gain = -(input_i - target_level)  # dB
         track_peak = 10 ** (input_tp / 20)  # linear scale
 
