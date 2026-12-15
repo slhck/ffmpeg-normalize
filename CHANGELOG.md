@@ -1,3 +1,17 @@
+## [1.46.3] - 2026-12-15
+
+### 🐛 Bug Fixes
+
+- Skip ReplayGain tags when loudness is unmeasurable
+
+### 📚 Documentation
+
+- Add @Chorispora as a contributor
+- Update @Chorispora as a contributor
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.46.3
 ## [1.46.2] - 2026-12-07
 
 ### 🐛 Bug Fixes
@@ -529,13 +543,13 @@
 - Update explainer
 ## [1.30.0] - 2024-11-22
 
-### 💼 Other
-
-- `--print-stats` only outputs the last stream
-
 ### 📚 Documentation
 
 - Add @ahmetsait as a contributor
+
+### 💼 Other
+
+- `--print-stats` only outputs the last stream
 ## [1.29.2] - 2024-11-18
 
 ### 🐛 Bug Fixes
