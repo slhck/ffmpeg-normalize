@@ -1377,6 +1377,20 @@ class TestFFmpegNormalize:
         assert tags is not None
         assert "TXXX:REPLAYGAIN_TRACK_GAIN" in tags
 
+    @pytest.mark.parametrize("source", ["anullsrc=d=1", "sine=d=0.2"])
+    def test_replaygain_leaves_unmeasurable_audio_untouched(self, tmp_path, source):
+        track = tmp_path / "clip.mp3"
+        subprocess.check_call(
+            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, str(track)]
+        )
+        original = track.read_bytes()
+
+        subprocess.check_call(
+            [sys.executable, "-m", "ffmpeg_normalize", str(track), "--replaygain"]
+        )
+
+        assert track.read_bytes() == original
+
     def test_replaygain_opus_r128_ignores_target_level(self, tmp_path):
         from mutagen.oggopus import OggOpus
 
