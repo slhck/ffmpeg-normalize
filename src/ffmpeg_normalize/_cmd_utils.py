@@ -51,8 +51,9 @@ def _get_ffmpeg_popen_kwargs() -> dict[str, Any]:
     return kwargs
 
 
+# ffmpeg prints the fractional part of the duration in centiseconds
 DUR_REGEX = re.compile(
-    r"Duration: (?P<hour>\d{2}):(?P<min>\d{2}):(?P<sec>\d{2})\.(?P<ms>\d{2})"
+    r"Duration: (?P<hour>\d{2}):(?P<min>\d{2}):(?P<sec>\d{2})\.(?P<cs>\d{2})"
 )
 
 # Containers that cannot store raw PCM audio. For these, the bit-depth-aware PCM

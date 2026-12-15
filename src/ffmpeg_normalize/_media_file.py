@@ -48,9 +48,9 @@ def _to_ms(**kwargs: str) -> int:
     hour = int(kwargs.get("hour", 0))
     minute = int(kwargs.get("min", 0))
     sec = int(kwargs.get("sec", 0))
-    ms = int(kwargs.get("ms", 0))
+    cs = int(kwargs.get("cs", 0))
 
-    return (hour * 60 * 60 * 1000) + (minute * 60 * 1000) + (sec * 1000) + ms
+    return (hour * 60 * 60 * 1000) + (minute * 60 * 1000) + (sec * 1000) + (cs * 10)
 
 
 class StreamDict(TypedDict):

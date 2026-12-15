@@ -1185,6 +1185,30 @@ class TestFFmpegNormalize:
         _, stderr = ffmpeg_normalize_call(["tests/test.m4a", "--debug"])
         assert "Found duration: " in stderr
 
+    def test_duration_fraction_is_centiseconds(self, tmp_path):
+        # ffmpeg prints "Duration: 00:00:03.45": the last two digits are
+        # centiseconds, so the parsed duration must be 3.45 s, not 3.045 s
+        input_file = tmp_path / "in.wav"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=3.45",
+                str(input_file),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        from ffmpeg_normalize import FFmpegNormalize
+
+        normalizer = FFmpegNormalize()
+        normalizer.add_media_file(str(input_file), str(tmp_path / "out.wav"))
+        stream = normalizer.media_files[0].streams["audio"][0]
+        assert stream.duration == pytest.approx(3.45)
+
     def test_pre_filters(self):
         ffmpeg_normalize_call(
             [
