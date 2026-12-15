@@ -1,3 +1,12 @@
+## [1.46.4] - 2026-12-15
+
+### 🐛 Bug Fixes
+
+- Parse the duration fraction as centiseconds
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.46.4
 ## [1.46.3] - 2026-12-15
 
 ### 🐛 Bug Fixes
