@@ -248,10 +248,16 @@ class MediaFile:
             self.output_ext.lower() in ONE_STREAM
             and len(self.streams["audio"].values()) > 1
         ):
-            _logger.warning(
-                "Output file only supports one stream. Keeping only first audio stream."
-            )
-            first_stream = list(self.streams["audio"].values())[0]
+            selected = self._get_streams_to_normalize()
+            if not selected:
+                raise FFmpegNormalizeError(
+                    f"No audio streams selected for {self.input_file}"
+                )
+            if len(selected) > 1:
+                _logger.warning(
+                    "Output file only supports one stream. Keeping only the first selected audio stream."
+                )
+            first_stream = selected[0]
             self.streams["audio"] = {first_stream.stream_id: first_stream}
             self.streams["video"] = {}
             self.streams["subtitle"] = {}
