@@ -1,3 +1,12 @@
+## [1.46.6] - 2026-12-16
+
+### 🐛 Bug Fixes
+
+- Keep EBU second-pass stats when a track is skipped
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.46.6
 ## [1.46.5] - 2026-12-15
 
 ### 🐛 Bug Fixes
