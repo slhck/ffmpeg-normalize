@@ -1360,15 +1360,17 @@ class MediaFile:
             # them by filter index, which follows the order of the streams
             parsed_stats = AudioStream.prune_and_parse_loudnorm_output(output)
             ebu_pass_2_stats = [parsed_stats[key] for key in sorted(parsed_stats)]
-            # Only set second pass stats for streams that were actually normalized
-            streams_to_normalize = self._get_streams_to_normalize()
-            if len(ebu_pass_2_stats) == len(streams_to_normalize):
-                for idx, audio_stream in enumerate(streams_to_normalize):
-                    audio_stream.set_second_pass_stats(ebu_pass_2_stats[idx])
+            # Streams passed through with acopy (e.g. --lower-only or silence)
+            # have a known zero gain and produce no loudnorm statistics.
+            loudnorm_streams = [
+                stream for stream in streams_to_normalize if stream.applied_gain is None
+            ]
+            if len(ebu_pass_2_stats) == len(loudnorm_streams):
+                for audio_stream, stats in zip(loudnorm_streams, ebu_pass_2_stats):
+                    audio_stream.set_second_pass_stats(stats)
             else:
                 _logger.debug(
-                    f"Expected {len(streams_to_normalize)} EBU pass 2 statistics but got {len(ebu_pass_2_stats)}. "
-                    "This can happen when normalization is skipped (e.g., with --lower-only)."
+                    f"Expected {len(loudnorm_streams)} EBU pass 2 statistics but got {len(ebu_pass_2_stats)}."
                 )
 
         # warn if dynamic == False and any of the second pass stats contain "normalization_type" == "dynamic"
