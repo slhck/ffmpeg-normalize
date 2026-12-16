@@ -501,7 +501,8 @@ class TestFFmpegNormalize:
         # normalized streams, then the original copies, each with its own tags
         assert languages == ["jpn", "eng", "jpn", "eng"]
 
-    def test_second_pass_stats_match_their_streams(self, tmp_path):
+    @pytest.mark.parametrize("lower_only", [False, True])
+    def test_second_pass_stats_match_their_streams(self, tmp_path, lower_only):
         track = tmp_path / "track.mkv"
         cmd = ["ffmpeg", "-v", "error"]
         for freq, vol in [(440, -35), (1000, -10), (200, -25)]:
@@ -510,15 +511,20 @@ class TestFFmpegNormalize:
         subprocess.check_call(cmd + [str(track)])
         output = tmp_path / "out.mkv"
 
-        stdout, _ = ffmpeg_normalize_call(
-            [str(track), "-c:a", "pcm_s16le", "-p", "-o", str(output)]
-        )
+        args = [str(track), "-c:a", "pcm_s16le", "-p", "-o", str(output)]
+        if lower_only:
+            # Only the first track falls below -50 LUFS.
+            args += ["--lower-only", "-t", "-50"]
+        stdout, _ = ffmpeg_normalize_call(args)
 
         stats = json.loads(stdout)
         assert len(stats) == 3
         # ffmpeg prints loudnorm output out of order, but each stream's
         # second pass must measure the same input as its first pass
         for stream in stats:
+            if lower_only and stream["stream_id"] == 0:
+                assert stream["ebu_pass2"] is None
+                continue
             assert stream["ebu_pass2"]["input_i"] == pytest.approx(
                 stream["ebu_pass1"]["input_i"], abs=0.5
             )
