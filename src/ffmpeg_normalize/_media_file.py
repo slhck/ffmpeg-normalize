@@ -244,10 +244,8 @@ class MediaFile:
                 f"Input file {self.input_file} does not contain any audio streams"
             )
 
-        if (
-            self.output_ext.lower() in ONE_STREAM
-            and len(self.streams["audio"].values()) > 1
-        ):
+        output_ext = self.output_ext.lower()
+        if output_ext in ONE_STREAM and len(self.streams["audio"]) > 1:
             selected = self._get_streams_to_normalize()
             if not selected:
                 raise FFmpegNormalizeError(
@@ -259,7 +257,12 @@ class MediaFile:
                 )
             first_stream = selected[0]
             self.streams["audio"] = {first_stream.stream_id: first_stream}
-            self.streams["video"] = {}
+            # FLAC and MP3 only take one audio stream but can keep cover art.
+            self.streams["video"] = {
+                stream_id: stream
+                for stream_id, stream in self.streams["video"].items()
+                if output_ext in {"flac", "mp3"} and stream.attached_pic
+            }
             self.streams["subtitle"] = {}
             self.attachment_streams = []
 

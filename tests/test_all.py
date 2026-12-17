@@ -326,6 +326,108 @@ class TestFFmpegNormalize:
         ]
         assert len(pictures) == 1
 
+    @pytest.mark.parametrize(
+        ("extension", "flags", "keep_cover"),
+        [
+            ("flac", [], True),
+            ("mp3", [], True),
+            ("flac", ["-vn"], False),
+            ("wav", [], False),
+        ],
+    )
+    def test_cover_art_when_limiting_audio_streams(
+        self, tmp_path, extension, flags, keep_cover
+    ):
+        cover = tmp_path / "cover.png"
+        track = tmp_path / "tracks.mp4"
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=red:s=32x32",
+                "-frames:v",
+                "1",
+                "-threads",
+                "1",
+                str(cover),
+            ]
+        )
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=1",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=880:duration=1",
+                "-i",
+                str(cover),
+                "-map",
+                "0:a",
+                "-map",
+                "1:a",
+                "-map",
+                "2:v",
+                "-c:a",
+                "aac",
+                "-c:v",
+                "copy",
+                "-disposition:v",
+                "attached_pic",
+                str(track),
+            ]
+        )
+        output = tmp_path / f"selected.{extension}"
+        stdout, stderr = ffmpeg_normalize_call(
+            [
+                str(track),
+                "-nt",
+                "peak",
+                "-t",
+                "-6",
+                "-as",
+                "1",
+                "--print-stats",
+                "-o",
+                str(output),
+                *flags,
+            ]
+        )
+        assert output.is_file(), stderr
+        assert [row["stream_id"] for row in json.loads(stdout)] == [1]
+        streams = _get_stream_info(str(output))
+        assert sum(s["codec_type"] == "audio" for s in streams) == 1
+        pictures = [s for s in streams if s["codec_type"] == "video"]
+        assert len(pictures) == int(keep_cover)
+        if keep_cover:
+            assert pictures[0]["disposition"]["attached_pic"] == 1
+            picture_bytes = subprocess.check_output(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-i",
+                    str(output),
+                    "-map",
+                    "0:v",
+                    "-c:v",
+                    "copy",
+                    "-f",
+                    "image2pipe",
+                    "-",
+                ]
+            )
+            assert picture_bytes == cover.read_bytes()
+
     def test_keeps_default_audio_track(self, tmp_path):
         track = tmp_path / "track.mkv"
         subprocess.check_call(
