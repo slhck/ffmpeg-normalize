@@ -1,3 +1,16 @@
+## [1.46.7] - 2026-12-18
+
+### 🐛 Bug Fixes
+
+- *(audio)* Keep cover art when selecting one track (#336)
+
+### 📚 Documentation
+
+- *(readme)* Center project icon artwork
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.46.7
 ## [1.46.6] - 2026-12-16
 
 ### 🐛 Bug Fixes
