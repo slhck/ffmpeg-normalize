@@ -14,7 +14,7 @@ That's it.
 
 ## Via `pipx`
 
-Install `pipx` from [their website](https://pipx.pypa.io/latest/installation/).
+Install `pipx` from [their website](https://pipx.pypa.io/stable/how-to/install-pipx.html).
 
 Then run:
 
