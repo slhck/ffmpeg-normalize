@@ -205,7 +205,7 @@ Batch mode works with all normalization types (EBU, RMS, peak). Since the gain d
 
 Example: `ffmpeg-normalize album/*.flac --batch -nt rms -t -20`
 
-**Note:** For music albums, RMS or Peak normalization is recommended over EBU. See the [FAQ](../advanced/faq.md#how-do-i-normalize-an-album-while-preserving-relative-loudness-between-tracks) for details.
+**Note:** For music albums, RMS or Peak normalization is recommended over EBU. See [Album/Batch Normalization](album-batch-normalization.md) for details.
 
 ### `--threshold THRESHOLD`
 

@@ -12,7 +12,7 @@ ffmpeg-normalize file1.wav file2.wav -o file1-normalized.wav file2-normalized.wa
 
 !!! tip
 
-    If these are part of an album, you might want to use the [`--batch` option](normalization-options.md#albumbatch-normalization) to ensure consistent normalization across all files.
+    If these are part of an album, you might want to use the [`--batch` option](album-batch-normalization.md) to ensure consistent normalization across all files.
 
 ## Where the output is written
 
