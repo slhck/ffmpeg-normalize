@@ -100,6 +100,25 @@ class TestPresetManager:
         with pytest.raises(FileNotFoundError):
             manager.load_preset("nonexistent-preset")
 
+    @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16"])
+    def test_load_user_preset_non_ascii(self, tmp_path, encoding):
+        """Test that a user preset with non-ASCII text loads on any locale.
+
+        Windows editors and PowerShell save JSON as UTF-8 with a BOM or as
+        UTF-16, and reading in the locale encoding (e.g. cp1252) breaks it.
+        """
+        preset = {
+            "normalization-type": "ebu",
+            "extra-output-options": ["-metadata", "comment=Café 라디오 ラジオ"],
+        }
+        (tmp_path / "custom.json").write_text(
+            json.dumps(preset, ensure_ascii=False), encoding=encoding
+        )
+        manager = PresetManager()
+        manager.presets_dir = tmp_path
+
+        assert manager.load_preset("custom") == preset
+
     def test_validate_preset_valid(self):
         """Test validating a valid preset."""
         manager = PresetManager()

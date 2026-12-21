@@ -153,7 +153,11 @@ class PresetManager:
             )
 
         try:
-            with open(preset_path, "r") as f:
+            # JSON is UTF-8 (RFC 8259), but text mode would decode the file
+            # with the locale encoding, e.g. cp1252 or cp949 on Windows.
+            # In binary mode, json.load() detects UTF-8, UTF-8 with a BOM and
+            # UTF-16 by itself. Windows editors and PowerShell write the last two.
+            with open(preset_path, "rb") as f:
                 preset_data = json.load(f)
         except json.JSONDecodeError as e:
             raise json.JSONDecodeError(
