@@ -22,7 +22,9 @@ RUN ARCH=$(uname -m) && \
 FROM base
 COPY --from=builder /ffmpeg/bin/ffmpeg /usr/local/bin
 COPY --from=builder /ffmpeg/bin/ffprobe /usr/local/bin
-RUN pip3 install ffmpeg-normalize
 RUN chmod +x /usr/local/bin/ffmpeg /usr/local/bin/ffprobe
+
+# Tag builds can start before the corresponding release reaches PyPI.
+RUN --mount=type=bind,target=/src pip3 install --no-cache-dir /src
 
 ENTRYPOINT ["ffmpeg-normalize"]
