@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import locale
 import logging
 import os
 import shutil
@@ -153,12 +154,19 @@ class PresetManager:
             )
 
         try:
-            # JSON is UTF-8 (RFC 8259), but text mode would decode the file
-            # with the locale encoding, e.g. cp1252 or cp949 on Windows.
-            # In binary mode, json.load() detects UTF-8, UTF-8 with a BOM and
-            # UTF-16 by itself. Windows editors and PowerShell write the last two.
             with open(preset_path, "rb") as f:
-                preset_data = json.load(f)
+                data = f.read()
+            try:
+                # JSON is UTF-8 (RFC 8259). From bytes, json.loads() detects
+                # UTF-8, UTF-8 with a BOM and UTF-16 by itself. Windows editors
+                # and PowerShell write the last two.
+                preset_data = json.loads(data)
+            except UnicodeDecodeError:
+                # Presets used to be read in the locale encoding (e.g. cp1252 or
+                # cp949 on Windows), so keep those working, as for --input-list.
+                preset_data = json.loads(
+                    data.decode(locale.getpreferredencoding(False))
+                )
         except json.JSONDecodeError as e:
             raise json.JSONDecodeError(
                 f"Invalid JSON in preset '{preset_name}': {e.msg}",
