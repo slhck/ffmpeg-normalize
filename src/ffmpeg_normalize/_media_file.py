@@ -1041,6 +1041,16 @@ class MediaFile:
 
         filter_chain.append(normalization_filter)
 
+        # For input shorter than its 3 s window, loudnorm outputs a single frame,
+        # which is too large for the FLAC encoder. The duration is only that of
+        # the container, so leave some margin.
+        if (
+            normalization_filter.startswith("loudnorm")
+            and audio_stream.duration is not None
+            and audio_stream.duration < 4
+        ):
+            filter_chain.append("asetnsamples=4096:pad=0")
+
         if self.ffmpeg_normalize.post_filter:
             filter_chain.append(self.ffmpeg_normalize.post_filter)
 

@@ -835,6 +835,31 @@ class TestFFmpegNormalize:
         # the wide file's range must not carry over to the next file
         assert narrow_stream.loudness_range_target == 7.0
 
+    @pytest.mark.parametrize("dynamic", [True, False])
+    @pytest.mark.parametrize("duration", [0.5, 1, 2.9])
+    def test_ebu_short_input_to_flac(self, tmp_path, duration, dynamic):
+        from ffmpeg_normalize import FFmpegNormalize
+
+        source = tmp_path / "input.wav"
+        output = tmp_path / "output.flac"
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-f", "lavfi"]
+            + ["-i", f"anoisesrc=r=44100:a=0.1:d={duration}", str(source)],
+            check=True,
+        )
+        normalizer = FFmpegNormalize(audio_codec="flac", dynamic=dynamic)
+        normalizer.add_media_file(str(source), str(output))
+        normalizer.run_normalization()
+        assert normalizer.media_files[0].error is None
+        info = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration"]
+            + ["-of", "csv=p=0", str(output)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert float(info.stdout) == pytest.approx(duration, abs=0.01)
+
     def test_ebu_leaves_too_short_input_unchanged(self, tmp_path):
         track = tmp_path / "short.wav"
         subprocess.check_call(
