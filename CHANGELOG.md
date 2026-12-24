@@ -1,3 +1,19 @@
+## [1.46.8] - 2026-12-24
+
+### 🐛 Bug Fixes
+
+- *(docker)* Install the checked-out package
+- Preserve existing output metadata during dry runs (#339)
+- Read preset files as UTF-8, UTF-8 with BOM or UTF-16 (#338)
+
+### 📚 Documentation
+
+- Fix dead pipx installation link (#337)
+- Fix broken internal links
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.46.8
 ## [1.46.7] - 2026-12-18
 
 ### 🐛 Bug Fixes
