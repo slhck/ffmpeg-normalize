@@ -917,7 +917,10 @@ class MediaFile:
         skip_normalization = False
         if self.ffmpeg_normalize.lower_only and not (
             self.batch_reference is not None
-            and self.ffmpeg_normalize.normalization_type in ("peak", "rms")
+            and (
+                self.ffmpeg_normalize.normalization_type in ("peak", "rms")
+                or self.ffmpeg_normalize.linear
+            )
         ):
             if self.ffmpeg_normalize.normalization_type == "ebu":
                 if (
@@ -1379,7 +1382,11 @@ class MediaFile:
                 )
 
         # warn if dynamic == False and any of the second pass stats contain "normalization_type" == "dynamic"
-        if self.ffmpeg_normalize.dynamic is False:
+        # (ReplayGain discards the audio of this pass, so its mode does not matter)
+        if (
+            self.ffmpeg_normalize.dynamic is False
+            and not self.ffmpeg_normalize.replaygain
+        ):
             for audio_stream in self.streams["audio"].values():
                 pass2_stats = audio_stream.get_stats()["ebu_pass2"]
                 if pass2_stats is None:
@@ -1394,35 +1401,30 @@ class MediaFile:
                             target_level = self.ffmpeg_normalize.target_level
                         linear_gain = target_level - pass1_stats["input_i"]
                         estimated_tp = pass1_stats["input_tp"] + linear_gain
-                        if estimated_tp > self.ffmpeg_normalize.true_peak:
-                            min_tp = estimated_tp
-                            max_target = (
-                                self.ffmpeg_normalize.true_peak
-                                - pass1_stats["input_tp"]
-                                + pass1_stats["input_i"]
-                            )
-                            reason = (
-                                f" Reason: the input true peak ({pass1_stats['input_tp']:.2f} dBTP) is too high — "
-                                f"after linear gain of {linear_gain:.2f} dB, "
-                                f"the estimated true peak would be {estimated_tp:.2f} dBTP, "
-                                f"exceeding the target of {self.ffmpeg_normalize.true_peak} dBTP. "
-                                f"To avoid this, raise --true-peak (-tp) to at least {min_tp:.1f}, "
-                                f"or lower the target level (-t) to at most {max_target:.1f}."
-                            )
-                        elif pass1_stats["input_lra"] > (
+                        if pass1_stats["input_lra"] > (
                             lra_target := audio_stream.loudness_range_target
                             or self.ffmpeg_normalize.loudness_range_target
                         ):
                             reason = (
                                 f" Reason: the input loudness range ({pass1_stats['input_lra']:.2f} LU) "
                                 f"exceeds the target ({lra_target:.2f} LU). "
-                                "Consider raising the target loudness range or using "
-                                "--keep-loudness-range-target / --keep-lra-above-loudness-range-target."
+                                "To apply a constant gain instead, use --linear."
+                            )
+                        elif estimated_tp > self.ffmpeg_normalize.true_peak:
+                            reason = (
+                                f" Reason: the input true peak ({pass1_stats['input_tp']:.2f} dBTP) is too high — "
+                                f"after linear gain of {linear_gain:.2f} dB, "
+                                f"the estimated true peak would be {estimated_tp:.2f} dBTP, "
+                                f"exceeding the target of {self.ffmpeg_normalize.true_peak} dBTP. "
+                                + audio_stream.get_true_peak_advice(
+                                    pass1_stats, estimated_tp
+                                )
                             )
                         elif pass1_stats["input_lra"] == 0:
                             reason = (
                                 " Reason: the measured input loudness range is zero; "
-                                "the loudnorm filter requires a nonzero measured range for linear normalization."
+                                "the loudnorm filter requires a nonzero measured range for linear normalization. "
+                                "To apply a constant gain instead, use --linear."
                             )
 
                     _logger.warning(
