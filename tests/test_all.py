@@ -2190,6 +2190,41 @@ class TestFileValidation:
         ffmpeg_normalize_call(["tests/test.mp4", "-n"])  # dry run
         # No assertion needed - if validation fails, the command will error
 
+    @pytest.mark.parametrize("in_place", [False, True])
+    def test_dry_run_preserves_existing_output(self, tmp_path, in_place):
+        """A dry run must not remove tags from an existing destination."""
+        from mutagen.id3 import TXXX
+        from mutagen.mp3 import MP3
+
+        output = tmp_path / "tagged.mp3"
+        shutil.copy("tests/test.mp3", output)
+        audio = MP3(output)
+        if audio.tags is None:
+            audio.add_tags()
+        assert audio.tags is not None
+        audio.tags.add(TXXX(desc="REPLAYGAIN_TRACK_GAIN", text=["-5.00 dB"]))
+        audio.save()
+        original = output.read_bytes()
+
+        source = str(output) if in_place else "tests/test.mp3"
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "ffmpeg_normalize",
+                source,
+                "-o",
+                str(output),
+                "-c:a",
+                "libmp3lame",
+                "-f",
+                "--dry-run",
+            ],
+            check=True,
+        )
+
+        assert output.read_bytes() == original
+
     def test_replaygain_tags_stripped_after_normalization(self, tmp_path):
         """Test that ReplayGain tags are stripped after normalization."""
         import shutil

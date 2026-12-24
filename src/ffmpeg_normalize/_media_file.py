@@ -389,13 +389,13 @@ class MediaFile:
                 "ReplayGain tagging is enabled. Proceeding with tag calculation/application."
             )
             self._run_replaygain()
-        else:
+        elif not self.ffmpeg_normalize.dry_run:
             # Strip any existing ReplayGain tags from the output file
             # since they are no longer accurate after normalization
             self._strip_replaygain_tags(self.output_file)
             # Copy input timestamps last, after any tag modifications, so the
             # output ends up with the original modification time.
-            if self.ffmpeg_normalize.keep_mtime and not self.ffmpeg_normalize.dry_run:
+            if self.ffmpeg_normalize.keep_mtime:
                 self._apply_input_timestamps()
             _logger.info(f"Normalized file written to {self.output_file}")
 
