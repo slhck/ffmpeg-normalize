@@ -738,6 +738,19 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
         ),
     )
     group_acodec.add_argument(
+        "--match-source",
+        action="store_true",
+        help=textwrap.dedent(
+            """\
+        Encode each normalized audio stream with the codec, sample rate and
+        approximate bitrate of its input stream, and keep the input file extension.
+
+        `-c:a`, `-b:a`, `-ar`, `-ext`, `-o` and `-ofmt` take precedence.
+        Has no effect with `--replaygain`.
+        """
+        ),
+    )
+    group_acodec.add_argument(
         "-ar",
         "--sample-rate",
         type=str,
@@ -995,6 +1008,8 @@ def main() -> None:
         console.print("Place custom .json preset files in this directory.")
         sys.exit(0)
 
+    extension_given = "extension" in vars(explicit_args)
+
     # Load and apply preset if specified
     if cli_args.preset:
         try:
@@ -1003,6 +1018,7 @@ def main() -> None:
             preset_manager.merge_preset_with_args(
                 preset_data, cli_args, set(vars(explicit_args)), parser
             )
+            extension_given = extension_given or "extension" in preset_data
             # the preset may set verbose, quiet or debug
             setup_cli_logger(arguments=cli_args)
             _logger.info(f"Applied preset '{cli_args.preset}'")
@@ -1106,6 +1122,7 @@ def main() -> None:
             verify_loudness_tolerance=cli_args.verify_loudness_tolerance,
             verify_peak_tolerance=cli_args.verify_peak_tolerance,
             linear=cli_args.linear,
+            match_source=cli_args.match_source,
         )
     except FFmpegNormalizeError as e:
         error(e)
@@ -1193,10 +1210,13 @@ def main() -> None:
             if output_dir != "" and not os.path.isdir(output_dir):
                 error(f"Output file path {output_dir} does not exist")
         else:
+            extension = cli_args.extension
+            if ffmpeg_normalize.match_source and not extension_given:
+                extension = os.path.splitext(input_file)[1][1:] or extension
             output_file = _default_output_path(
                 input_file,
                 cli_args.output_folder,
-                cli_args.extension,
+                extension,
                 found_in.get(input_file),
             )
         output_files.append(output_file)

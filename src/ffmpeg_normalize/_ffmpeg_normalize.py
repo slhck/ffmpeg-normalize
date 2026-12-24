@@ -34,6 +34,13 @@ _logger = logging.getLogger(__name__)
 NORMALIZATION_TYPES = ("ebu", "rms", "peak")
 
 
+class _DefaultCodec(str):
+    """Default audio codec, distinguishable from the same codec set by the caller."""
+
+
+_DEFAULT_AUDIO_CODEC = _DefaultCodec("pcm_s16le")
+
+
 def parse_sample_rate(sample_rate: object) -> int:
     """
     Parse a sample rate given as a number or a string such as "48000",
@@ -137,6 +144,7 @@ class FFmpegNormalize:
         verify_loudness_tolerance (float, optional): Allowed level deviation in dB/LU. Defaults to 0.5.
         verify_peak_tolerance (float, optional): Allowed peak overshoot in dB. Defaults to 0.1.
         linear (bool, optional): Always apply one constant gain in EBU normalization, never dynamic processing. Lowers the target level as far as needed to respect the true peak limit. Defaults to False.
+        match_source (bool, optional): Encode each normalized audio stream with the codec, sample rate and approximate bitrate of its input stream. Defaults to False.
 
     Raises:
         FFmpegNormalizeError: If the ffmpeg executable is not found or does not support the loudnorm filter.
@@ -159,7 +167,7 @@ class FFmpegNormalize:
         "auto_lower_loudness_target": False,
         "dual_mono": False,
         "dynamic": False,
-        "audio_codec": "pcm_s16le",
+        "audio_codec": _DEFAULT_AUDIO_CODEC,
         "audio_bitrate": None,
         "sample_rate": None,
         "audio_channels": None,
@@ -191,6 +199,7 @@ class FFmpegNormalize:
         "verify_loudness_tolerance": 0.5,
         "verify_peak_tolerance": 0.1,
         "linear": False,
+        "match_source": False,
     }
 
     def __init__(
@@ -209,7 +218,7 @@ class FFmpegNormalize:
         auto_lower_loudness_target: bool = False,
         dual_mono: bool = False,
         dynamic: bool = False,
-        audio_codec: str = "pcm_s16le",
+        audio_codec: str = _DEFAULT_AUDIO_CODEC,
         audio_bitrate: float | None = None,
         sample_rate: float | int | None = None,
         audio_channels: int | None = None,
@@ -240,6 +249,7 @@ class FFmpegNormalize:
         verify_loudness_tolerance: float = 0.5,
         verify_peak_tolerance: float = 0.1,
         linear: bool = False,
+        match_source: bool = False,
     ):
         self.ffmpeg_exe = get_ffmpeg_exe()
         self.has_loudnorm_capabilities = ffmpeg_has_loudnorm()
@@ -305,7 +315,13 @@ class FFmpegNormalize:
         )
         self.audio_channels = None if audio_channels is None else int(audio_channels)
 
-        self.audio_codec = audio_codec
+        if match_source and replaygain:
+            _logger.warning("--match-source has no effect with --replaygain")
+        self.match_source = match_source and not replaygain
+        if self.match_source and isinstance(audio_codec, _DefaultCodec):
+            self.audio_codec = None
+        else:
+            self.audio_codec = audio_codec
         self.audio_bitrate = audio_bitrate
         self.keep_original_audio = keep_original_audio
         self.video_codec = video_codec
@@ -365,6 +381,7 @@ class FFmpegNormalize:
                 )
             if (
                 self.audio_codec is None
+                and not self.match_source
                 and get_muxer_default_audio_encoder(self.output_format) is None
             ):
                 raise FFmpegNormalizeError(
@@ -433,6 +450,7 @@ class FFmpegNormalize:
                 )
             if (
                 self.audio_codec is None
+                and not self.match_source
                 and get_muxer_default_audio_encoder(ext) is None
             ):
                 raise FFmpegNormalizeError(

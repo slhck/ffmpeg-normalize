@@ -24,6 +24,7 @@ from ._cmd_utils import (
     get_muxer_default_audio_encoder,
 )
 from ._errors import FFmpegNormalizeError
+from ._match_source import StreamEncoding, get_source_encodings
 from ._streams import (
     AudioStream,
     LoudnessStatisticsWithMetadata,
@@ -146,12 +147,17 @@ class MediaFile:
         self.attachment_streams: list[int] = []
         # disposition flags (e.g. default, comment) per stream id
         self.stream_dispositions: dict[int, list[str]] = {}
+        # ffmpeg's description of the input, set by parse_streams()
+        self.input_info: list[str] = []
         self.temp_file: Union[str, None] = None
         self.batch_reference: float | None = None
         # Second-pass filter chain per normalized audio stream, keyed by stream
         # id. Populated by _get_audio_filter_cmd() and reused by
         # _get_encoder_settings() so the normalization filter is not built twice.
         self._stream_filter_chains: dict[int, list[str]] = {}
+        # Encoder settings per normalized audio stream, keyed by stream id. Only
+        # set in the second pass if the match_source option is enabled.
+        self._source_encodings: dict[int, StreamEncoding] = {}
         # Input (access, modification) times captured before processing, used
         # when the keep_mtime option is enabled.
         self.input_timestamps: tuple[float, float] | None = None
@@ -210,6 +216,7 @@ class MediaFile:
             if line.startswith(("Stream mapping:", "Output #")):
                 output_lines = output_lines[:index]
                 break
+        self.input_info = output_lines
 
         # First pass: parse disposition flags for each stream
         for line in output_lines:
@@ -1051,6 +1058,9 @@ class MediaFile:
 
         for audio_stream in self._get_streams_to_normalize():
             filter_chain = self._get_stream_filter_chain(audio_stream)
+            encoding = self._source_encodings.get(audio_stream.stream_id)
+            if encoding is not None and encoding.layout_filter:
+                filter_chain.append(encoding.layout_filter)
             self._stream_filter_chains[audio_stream.stream_id] = filter_chain
 
             input_label = f"[0:{audio_stream.stream_id}]"
@@ -1064,7 +1074,7 @@ class MediaFile:
         return filter_complex_cmd, output_labels
 
     def _get_encoder_settings(
-        self, audio_stream: AudioStream, audio_codec: str | None
+        self, audio_stream: AudioStream, encoding: StreamEncoding
     ) -> str:
         """
         Return an ffmpeg-command-equivalent description of how a single audio
@@ -1086,12 +1096,12 @@ class MediaFile:
         Returns:
             str: e.g. ``-c:a libopus -b:a 128000 -af loudnorm=i=-23.0:...``
         """
-        codec = audio_codec if audio_codec else audio_stream.get_pcm_codec()
+        codec = encoding.codec if encoding.codec else audio_stream.get_pcm_codec()
         args = ["-c:a", codec]
-        if self.ffmpeg_normalize.audio_bitrate:
-            args += ["-b:a", str(self.ffmpeg_normalize.audio_bitrate)]
-        if self.ffmpeg_normalize.sample_rate:
-            args += ["-ar", str(self.ffmpeg_normalize.sample_rate)]
+        if encoding.bitrate:
+            args += ["-b:a", encoding.bitrate]
+        if encoding.sample_rate:
+            args += ["-ar", str(encoding.sample_rate)]
         if self.ffmpeg_normalize.audio_channels:
             args += ["-ac", str(self.ffmpeg_normalize.audio_channels)]
         filter_chain = self._stream_filter_chains.get(audio_stream.stream_id, [])
@@ -1195,6 +1205,35 @@ class MediaFile:
             options.extend([f"-disposition:a:{idx}", "+".join(names) or "0"])
         return options
 
+    def _get_stream_encodings(
+        self, audio_streams: list[AudioStream]
+    ) -> list[StreamEncoding]:
+        """
+        Return the encoder settings of each normalized stream.
+
+        With match_source, they were derived from the input streams. Otherwise,
+        all streams use the same settings.
+
+        Returns:
+            list[StreamEncoding]: The settings, in the order of the streams
+        """
+        if self.ffmpeg_normalize.match_source:
+            return [self._source_encodings[s.stream_id] for s in audio_streams]
+
+        # an explicit --audio-codec wins, otherwise fall back to ffmpeg's own
+        # default codec for the output container (None means use the
+        # bit-depth-aware PCM default)
+        audio_codec = self._get_audio_codec()
+        bitrate = self.ffmpeg_normalize.audio_bitrate
+        return [
+            StreamEncoding(
+                codec=audio_codec,
+                bitrate=str(bitrate) if bitrate else None,
+                sample_rate=self.ffmpeg_normalize.sample_rate,
+            )
+            for _ in audio_streams
+        ]
+
     def _second_pass(self) -> Iterator[float]:
         """
         Construct the second pass command and run it.
@@ -1216,6 +1255,11 @@ class MediaFile:
         # extra options (if any)
         if self.ffmpeg_normalize.extra_input_options:
             cmd.extend(self.ffmpeg_normalize.extra_input_options)
+
+        if self.ffmpeg_normalize.match_source:
+            self._source_encodings = get_source_encodings(
+                self, self._get_streams_to_normalize()
+            )
 
         # get complex filter command
         audio_filter_cmd, output_labels = self._get_audio_filter_cmd()
@@ -1301,14 +1345,11 @@ class MediaFile:
         # Track output audio stream index for codec assignment
         output_audio_idx = 0
 
-        # Resolve the audio codec once: an explicit --audio-codec wins, otherwise
-        # fall back to ffmpeg's own default codec for the output container (None
-        # means use the bit-depth-aware PCM default).
-        audio_codec = self._get_audio_codec()
+        encodings = self._get_stream_encodings(streams_to_normalize)
 
         # set audio codec for normalized streams
-        for audio_stream in streams_to_normalize:
-            codec = audio_codec if audio_codec else audio_stream.get_pcm_codec()
+        for audio_stream, encoding in zip(streams_to_normalize, encodings):
+            codec = encoding.codec if encoding.codec else audio_stream.get_pcm_codec()
             cmd.extend([f"-c:a:{output_audio_idx}", codec])
             output_audio_idx += 1
 
@@ -1322,21 +1363,23 @@ class MediaFile:
         )
 
         # other audio options (if any) - only apply to normalized streams
-        if self.ffmpeg_normalize.audio_bitrate:
-            if audio_codec == "libvorbis":
-                # libvorbis takes just a "-b" option, for some reason
-                # https://github.com/slhck/ffmpeg-normalize/issues/277
-                cmd.extend(["-b", str(self.ffmpeg_normalize.audio_bitrate)])
-            else:
-                # Only apply to normalized streams
-                for idx in range(len(streams_to_normalize)):
-                    cmd.extend(
-                        [f"-b:a:{idx}", str(self.ffmpeg_normalize.audio_bitrate)]
-                    )
-        if self.ffmpeg_normalize.sample_rate:
+        if (
+            not self.ffmpeg_normalize.match_source
+            and self.ffmpeg_normalize.audio_bitrate
+            and any(encoding.codec == "libvorbis" for encoding in encodings)
+        ):
+            # libvorbis takes just a "-b" option, for some reason
+            # https://github.com/slhck/ffmpeg-normalize/issues/277
+            cmd.extend(["-b", str(self.ffmpeg_normalize.audio_bitrate)])
+        else:
             # Only apply to normalized streams
-            for idx in range(len(streams_to_normalize)):
-                cmd.extend([f"-ar:a:{idx}", str(self.ffmpeg_normalize.sample_rate)])
+            for idx, encoding in enumerate(encodings):
+                if encoding.bitrate:
+                    cmd.extend([f"-b:a:{idx}", encoding.bitrate])
+        # Only apply to normalized streams
+        for idx, encoding in enumerate(encodings):
+            if encoding.sample_rate:
+                cmd.extend([f"-ar:a:{idx}", str(encoding.sample_rate)])
         if self.ffmpeg_normalize.audio_channels:
             # Only apply to normalized streams
             for idx in range(len(streams_to_normalize)):
@@ -1353,14 +1396,14 @@ class MediaFile:
                     [
                         f"-metadata:s:a:{idx}",
                         "ENCODER_SETTINGS="
-                        + self._get_encoder_settings(audio_stream, audio_codec),
+                        + self._get_encoder_settings(audio_stream, encodings[idx]),
                     ]
                 )
 
         # carry the input bit depth through to the output encoder, if requested
         if self.ffmpeg_normalize.keep_bit_depth:
             for idx, audio_stream in enumerate(streams_to_normalize):
-                sample_fmt = audio_stream.get_output_sample_fmt(audio_codec)
+                sample_fmt = audio_stream.get_output_sample_fmt(encodings[idx].codec)
                 if sample_fmt is not None:
                     cmd.extend([f"-sample_fmt:a:{idx}", sample_fmt])
 
