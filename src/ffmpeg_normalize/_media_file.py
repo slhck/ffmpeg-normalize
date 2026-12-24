@@ -42,6 +42,8 @@ _logger = logging.getLogger(__name__)
 # We may need to remove other formats as well, to be checked.
 AUDIO_ONLY_FORMATS = {"aac", "ast", "mka", "oga", "ogg", "opus", "wav"}
 ONE_STREAM = {"aac", "ast", "flac", "mp3", "wav"}
+# Input files that _write_replaygain_tags() can write to
+REPLAYGAIN_EXTS = {".mp3", ".mp4", ".m4a", ".m4v", ".mov", ".ogg", ".opus"}
 
 
 def _to_ms(**kwargs: str) -> int:

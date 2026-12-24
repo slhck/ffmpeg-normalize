@@ -465,10 +465,15 @@ class FFmpegNormalize:
 
         def path_keys(path: str) -> list[str | tuple[int, int]]:
             real_path = os.path.normcase(os.path.realpath(path))
-            directory, name = os.path.split(real_path)
+            # the output folder may not exist yet
+            directory = os.path.dirname(real_path)
+            while not os.path.isdir(directory) and directory != os.path.dirname(
+                directory
+            ):
+                directory = os.path.dirname(directory)
             if os.path.isdir(directory) and is_case_insensitive(directory):
-                # files that differ only in case are the same file here
-                real_path = os.path.join(directory, name.casefold())
+                # paths that differ only in case are the same file here
+                real_path = real_path.casefold()
             keys: list[str | tuple[int, int]] = [real_path]
             if os.path.exists(path):
                 stat = os.stat(path)
@@ -480,22 +485,25 @@ class FFmpegNormalize:
             for key in path_keys(path):
                 input_owners.setdefault(key, set()).add(index)
 
-        output_owners: dict[str | tuple[int, int], str] = {}
+        output_owners: dict[str | tuple[int, int], int] = {}
         for index, path in enumerate(output_files):
             if os.path.realpath(path) == os.path.realpath(os.devnull):
                 continue
             for key in path_keys(path):
                 if key in output_owners:
+                    other = output_owners[key]
                     raise FFmpegNormalizeError(
-                        f"Output collision: '{path}' and '{output_owners[key]}' "
-                        "refer to the same destination. Specify distinct output paths."
+                        f"Output collision: '{path}' and '{output_files[other]}' "
+                        "refer to the same destination. Specify distinct output paths. "
+                        f"The input files are '{input_files[index]}' and "
+                        f"'{input_files[other]}'."
                     )
                 if input_owners.get(key, set()) - {index}:
                     raise FFmpegNormalizeError(
                         f"Output '{path}' would overwrite another input file. "
                         "Specify a different output path."
                     )
-                output_owners[key] = path
+                output_owners[key] = index
 
     def _calculate_batch_reference(self) -> float | None:
         """
