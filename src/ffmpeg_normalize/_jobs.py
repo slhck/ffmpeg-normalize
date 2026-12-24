@@ -1,10 +1,7 @@
 """
-Helpers to process several files at the same time (the `jobs` option).
+Process several files in parallel with the `jobs` option.
 
-The work is done by ffmpeg subprocesses, so threads are enough. Each file is
-processed in its own copy of the caller's context, which holds the ffmpeg
-environment set by the user and the variables below. They are only set when
-several files are processed at the same time.
+Each worker inherits the caller's context, including the ffmpeg environment.
 """
 
 from __future__ import annotations
@@ -33,11 +30,10 @@ running_processes: ContextVar[RunningProcesses | None] = ContextVar(
 
 def add_file_name(record: logging.LogRecord) -> bool:
     """
-    Logging filter that adds the name of the file to messages without it.
+    Add the current file path to log messages that do not already include it.
 
-    Messages of files that are processed at the same time are interleaved. The
-    filter has to be added to each module's logger, since filters of a parent
-    logger are not applied to its children.
+    Attach this filter to each logger that reports progress or errors for
+    parallel jobs. Child loggers do not inherit their parent's filters.
     """
     name = current_file.get()
     if name is not None:
@@ -49,7 +45,7 @@ def add_file_name(record: logging.LogRecord) -> bool:
 
 
 class RunningProcesses:
-    """The ffmpeg processes of one run, so that they can be killed together."""
+    """Track the ffmpeg processes that need to stop when a run is interrupted."""
 
     def __init__(self) -> None:
         self._lock = Lock()
@@ -58,11 +54,11 @@ class RunningProcesses:
 
     def track(self, ff: FfmpegProgress, progress: Iterator[float]) -> Iterator[float]:
         """
-        Pass on the progress of an ffmpeg command while keeping track of its process.
+        Track the process while reporting its progress.
 
         Args:
-            ff (FfmpegProgress): The command
-            progress (Iterator[float]): Its progress; the process starts with the first value
+            ff (FfmpegProgress): The ffmpeg command to monitor.
+            progress (Iterator[float]): Reading the first value starts the process.
 
         Yields:
             float: Progress percentage
@@ -82,10 +78,10 @@ class RunningProcesses:
     @contextmanager
     def watch(self, process: subprocess.Popen[bytes]) -> Iterator[None]:
         """
-        Let stop() kill a process, and make sure that it has ended on exit.
+        Register a process with stop() and terminate it if still running on exit.
 
         Args:
-            process (subprocess.Popen[bytes]): The process, which was just started
+            process (subprocess.Popen[bytes]): A running ffmpeg process.
 
         Raises:
             FFmpegNormalizeError: If the run was stopped
@@ -106,10 +102,10 @@ class RunningProcesses:
     def _check_stopped(self) -> None:
         with self._lock:
             if self._stopped:
-                raise FFmpegNormalizeError("Interrupted")
+                raise FFmpegNormalizeError("Processing interrupted.")
 
     def stop(self) -> None:
-        """Kill all running processes and prevent new ones from starting."""
+        """Kill tracked processes and reject new work."""
         with self._lock:
             self._stopped = True
             for process in self._processes:
@@ -123,17 +119,17 @@ def run_parallel(
     on_done: Callable[[MediaFile, Future[None]], None],
 ) -> None:
     """
-    Call a function for all media files, for several of them at the same time.
+    Submit files in input order and process up to `jobs` at once.
 
-    If this is interrupted, e.g. with Ctrl-C, all running ffmpeg processes are
-    killed and no further files are started.
+    On interruption, stop active ffmpeg processes and leave pending files
+    unprocessed.
 
     Args:
         func (Callable[[int, MediaFile], None]): Function to call with the index and the file
-        media_files (list[MediaFile]): The files, started in this order
+        media_files (list[MediaFile]): Files in submission order
         jobs (int): Maximum number of files to process at the same time
-        on_done (Callable[[MediaFile, Future[None]], None]): Called in the
-            calling thread whenever a file is done, in order of completion
+        on_done (Callable[[MediaFile, Future[None]], None]): Callback that runs
+            in the calling thread as each file finishes.
     """
     processes = RunningProcesses()
 
@@ -147,9 +143,8 @@ def run_parallel(
     pool = ThreadPoolExecutor(max_workers=jobs)
     try:
         while True:
-            # Ctrl-C in a terminal also reaches the ffmpeg processes. Starting
-            # files only from here, instead of queueing them all in the pool,
-            # keeps the threads from moving on to the next file in that case.
+            # Ctrl-C can stop ffmpeg before the main thread handles it. Keep
+            # pending files out of the pool so workers cannot start them.
             for index, media_file in islice(queue, jobs - len(running)):
                 future = pool.submit(copy_context().run, run, index, media_file)
                 running[future] = media_file

@@ -223,7 +223,7 @@ def test_unusable_files_are_skipped(tmp_path):
     (folder / "dangling.mp3").symlink_to("nowhere")
     result = run("in", "--recursive", "-of", "out", cwd=tmp_path)
     assert result.returncode == 0, result.stderr
-    assert result.stderr.count("Skipping: ") == 3
+    assert result.stderr.count("Skipping input: ") == 3
     assert "does not contain any audio streams" in result.stderr
     assert files(tmp_path / "out") == ["good.mkv"]
 
@@ -274,8 +274,8 @@ def test_input_list_with_folder_and_preset(tmp_path, monkeypatch):
     [
         (["in"], "Use --recursive"),
         (["in", "--recursive", "-o", "x.wav"], "Cannot use -o/--output with a folder"),
-        (["empty", "--recursive"], "No media files to process found in 'empty'"),
-        (["silent", "--recursive"], "None of the media files found"),
+        (["empty", "--recursive"], "No media files to process in 'empty'"),
+        (["silent", "--recursive"], "No usable media files remain"),
         (["missing", "--recursive"], "does not exist"),
     ],
 )
@@ -366,7 +366,9 @@ def test_replaygain_skips_unsupported_formats(tmp_path):
     original = unsupported.read_bytes()
     result = run("in", "--recursive", "--replaygain", cwd=tmp_path)
     assert result.returncode == 0, result.stderr
-    assert "Skipping 1 file(s)" in result.stderr
+    assert (
+        "Files skipped because --replaygain cannot tag their format: 1" in result.stderr
+    )
     assert "TXXX:REPLAYGAIN_TRACK_GAIN" in MP3(source)
     assert unsupported.read_bytes() == original
     assert not (tmp_path / "normalized").exists()

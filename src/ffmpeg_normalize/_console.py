@@ -169,7 +169,7 @@ class ProgressDisplay:
         """
         Show a transient bar for a single ffmpeg run that reports 0-100%.
 
-        The bar shows the file name if several files are processed at the same time.
+        For parallel jobs, the file name appears before the progress label.
 
         Args:
             description (str): Label of the bar

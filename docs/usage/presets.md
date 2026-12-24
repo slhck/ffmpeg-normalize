@@ -28,7 +28,47 @@ $XDG_CONFIG_HOME/ffmpeg-normalize/presets/
 
 ## Built-in Presets
 
-ffmpeg-normalize comes with three built-in presets:
+ffmpeg-normalize comes with six built-in presets:
+
+### `audiobook`
+
+Use `audiobook` to even out the volume across spoken chapters. This example creates a 192 kb/s MP3 for each chapter.
+
+```bash
+ffmpeg-normalize chapters --recursive --preset audiobook -c:a libmp3lame -b:a 192k -ar 44100 -ext mp3
+```
+
+The preset targets -18 LUFS with a loudness range of 7 LU and a true peak limit of -3.5 dBTP. The example changes the preset's 48 kHz sample rate to 44.1 kHz. Leave out `--batch` so each chapter gets its own adjustment.
+
+If loud peaks trigger a [dynamic mode](normalization-options.md#what-options-should-i-choose-for-the-ebu-r128-filter-what-is-linear-and-dynamic-mode) warning, you can leave the peak limit alone. Let ffmpeg vary the volume to keep chapters close to the target. Using `--linear` preserves the difference between quiet and loud passages but can leave some chapters quieter than others.
+
+The preset measures mono narration as if it played through both stereo channels. A meter without this dual-mono adjustment can read about 3 LU lower.
+
+If you plan to submit to ACX, check the finished files for RMS level, peaks, background noise and format. The preset doesn't remove noise or guarantee acceptance.
+
+### `broadcast`
+
+If your broadcaster asks for -23 LUFS, use `broadcast`. This example also checks that the finished file is within 0.2 LU of the target.
+
+```bash
+ffmpeg-normalize program.wav --preset broadcast -o broadcast.wav --verify --verify-loudness-tolerance 0.2
+```
+
+The preset uses EBU R128 with a true peak limit of -1 dBTP and a sample rate of 48 kHz. It uses the measured loudness range as the target, within the allowed range of 1 to 50 LU. High peaks can still trigger dynamic mode.
+
+Check the broadcaster's peak tolerance. [Verification](cli-options.md#-verify) allows 0.1 dB above the peak limit by default.
+
+### `night-mode`
+
+Use `night-mode` to reduce sudden jumps in volume between quiet dialogue and loud scenes.
+
+```bash
+ffmpeg-normalize movie.mkv --preset night-mode --match-source -o night.mkv
+```
+
+The preset uses one-pass dynamic normalization at 48 kHz. It targets -20 LUFS with a true peak limit of -2 dBTP. The 3 LU range target helps narrow the difference between quiet and loud scenes. The actual range can be wider.
+
+All channels change together, so dialogue won't get louder relative to music playing at the same time. Keep the original for listening at full volume. You can't combine this preset with `--linear`.
 
 ### `podcast`
 

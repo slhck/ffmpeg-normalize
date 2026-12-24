@@ -148,9 +148,9 @@ class FFmpegNormalize:
         verify (bool, optional): Measure the encoded output and check its effective target and peak ceiling. Defaults to False. Not available with ReplayGain; skipped during dry runs.
         verify_loudness_tolerance (float, optional): Allowed level deviation in dB/LU. Defaults to 0.5.
         verify_peak_tolerance (float, optional): Allowed peak overshoot in dB. Defaults to 0.1.
-        linear (bool, optional): Always apply one constant gain in EBU normalization, never dynamic processing. Lowers the target level as far as needed to respect the true peak limit. Defaults to False.
-        match_source (bool, optional): Encode each normalized audio stream with the codec, sample rate and approximate bitrate of its input stream. Defaults to False.
-        jobs (int, optional): Number of files to process at the same time. Defaults to 1.
+        linear (bool, optional): For EBU normalization, apply one volume change per track or one for the entire batch. Lower the target as needed to respect true_peak. Incompatible with dynamic=True. Defaults to False.
+        match_source (bool, optional): Try to keep each audio stream's codec, sample rate and approximate bitrate. Explicit encoding settings take precedence. Supply the output path to add_media_file(). Defaults to False.
+        jobs (int, optional): Process up to this many files at once. Must be a positive integer. Defaults to 1.
 
     Raises:
         FFmpegNormalizeError: If the ffmpeg executable is not found or does not support the loudnorm filter.
@@ -324,7 +324,9 @@ class FFmpegNormalize:
         self.audio_channels = None if audio_channels is None else int(audio_channels)
 
         if match_source and replaygain:
-            _logger.warning("--match-source has no effect with --replaygain")
+            _logger.warning(
+                "--match-source has no effect because --replaygain only updates tags in the original files."
+            )
         self.match_source = match_source and not replaygain
         if self.match_source and isinstance(audio_codec, _DefaultCodec):
             self.audio_codec = None
@@ -382,7 +384,9 @@ class FFmpegNormalize:
             raise FFmpegNormalizeError("--verify cannot be combined with --replaygain")
 
         if not isinstance(jobs, int) or isinstance(jobs, bool) or jobs < 1:
-            raise FFmpegNormalizeError("jobs must be a whole number of at least 1")
+            raise FFmpegNormalizeError(
+                "Set -j/--jobs to a whole number greater than zero."
+            )
         self.jobs = jobs
 
         if self.output_format in PCM_INCOMPATIBLE_FORMATS:
@@ -410,17 +414,16 @@ class FFmpegNormalize:
 
         if linear and self.dynamic:
             raise FFmpegNormalizeError(
-                "Options --linear and --dynamic are mutually exclusive! "
-                "Please choose just one of the two options."
+                "Choose either --linear for constant gain or --dynamic for volume changes within a track."
             )
         if linear and self.normalization_type != "ebu":
             _logger.warning(
                 f"--linear has no effect with {self.normalization_type} normalization, "
-                "which always applies a constant gain."
+                "which already applies constant gain."
             )
         elif linear and self.replaygain:
             _logger.warning(
-                "--linear has no effect with --replaygain, which only writes tags."
+                "--linear has no effect because --replaygain only writes tags."
             )
         # from here on, this implies EBU normalization that writes audio
         self.linear = linear and self.normalization_type == "ebu" and not replaygain
@@ -545,8 +548,7 @@ class FFmpegNormalize:
                     raise FFmpegNormalizeError(
                         f"Output collision: '{path}' and '{output_files[other]}' "
                         "refer to the same destination. Specify distinct output paths. "
-                        f"The input files are '{input_files[index]}' and "
-                        f"'{input_files[other]}'."
+                        f"The inputs are '{input_files[index]}' and '{input_files[other]}'."
                     )
                 if input_owners.get(key, set()) - {index}:
                     raise FFmpegNormalizeError(
@@ -624,14 +626,14 @@ class FFmpegNormalize:
                 )
                 batch_reference = safe_reference
         if self.linear and peaks:
-            # same limit as AudioStream.get_safe_target_level(), but shared, so
-            # that all files are lowered equally
+            # Apply the same 0.1 dB margin as get_safe_target_level() to the
+            # highest peak across all selected streams.
             safe_reference = self.target_level + max(peaks) - self.true_peak + 0.1
             if safe_reference > batch_reference:
                 _logger.warning(
-                    f"Lowering all files by {safe_reference - batch_reference:.2f} LU below "
-                    f"the requested target of {self.target_level:.2f} LUFS, to keep "
-                    f"the true peak below {self.true_peak} dBTP with a constant gain."
+                    f"Reducing album gain by {safe_reference - batch_reference:.2f} dB "
+                    f"to keep the highest true peak below {self.true_peak} dBTP. "
+                    f"The album may sound quieter than the target of {self.target_level:.2f} LUFS."
                 )
                 batch_reference = safe_reference
         if self.lower_only and (
@@ -675,7 +677,8 @@ class FFmpegNormalize:
         In non-batch mode, each file is processed completely (both passes) before
         moving to the next file.
 
-        If `jobs` is larger than 1, that many files are processed at the same time.
+        With `jobs` greater than 1, each worker follows this sequence independently in
+        non-batch mode.
         """
         if (
             self.verify
@@ -818,8 +821,7 @@ class FFmpegNormalize:
 
         run = func
         if self.replaygain:
-            # The tags are written to the input file, so if the same file was
-            # given more than once, it must not be processed at the same time
+            # Serialize tag writes to the same input, even through different paths.
             by_file: defaultdict[object, Lock] = defaultdict(Lock)
             locks = [by_file[self._file_id(f.input_file)] for f in self.media_files]
 
@@ -941,7 +943,7 @@ class FFmpegNormalize:
         notes: list[str] = []
         if self.linear:
             notes.append(
-                "With --linear, EBU output values are calculated from the applied gain."
+                "The estimates exclude changes from post-filters and encoding."
             )
         verified = [row for row in rows if "verification" in row]
         if verified:
@@ -971,7 +973,7 @@ class FFmpegNormalize:
 
     _SUMMARY_FOOTNOTE = (
         "Output values above: loudnorm filter statistics for EBU; "
-        "calculated from applied gain for RMS/peak; input levels for skipped files."
+        "calculated from applied gain for --linear/RMS/peak; input levels for skipped files."
     )
 
     def format_summary(self) -> str:

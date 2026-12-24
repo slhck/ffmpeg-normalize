@@ -8,6 +8,7 @@ _ffmpeg_normalize()
 
     # Main options
     opts="--input-list \
+          --recursive \
           -o --output \
           -of --output-folder \
           --keep-mtime \
@@ -16,8 +17,11 @@ _ffmpeg_normalize()
           -v --verbose \
           -q --quiet \
           -n --dry-run \
+          -j --jobs \
           -pr --progress \
+          --no-progress \
           --version \
+          --preset --list-presets \
           -nt --normalization-type \
           -t --target-level \
           -p --print-stats \
@@ -26,6 +30,7 @@ _ffmpeg_normalize()
           --verify-loudness-tolerance \
           --verify-peak-tolerance \
           --replaygain \
+          --batch --threshold \
           -lrt --loudness-range-target \
           --keep-loudness-range-target \
           --keep-lra-above-loudness-range-target \
@@ -34,12 +39,14 @@ _ffmpeg_normalize()
           --offset \
           --lower-only \
           --dual-mono \
+          --linear \
           --dynamic \
           -as --audio-streams \
           --audio-default-only \
           --keep-other-audio \
           -c:a --audio-codec \
           -b:a --audio-bitrate \
+          --match-source \
           -ar --sample-rate \
           -ac --audio-channels \
           -koa --keep-original-audio \
@@ -59,6 +66,13 @@ _ffmpeg_normalize()
 
     # Handle special completion cases
     case "${prev}" in
+        -j|--jobs)
+            return 0
+            ;;
+        --preset)
+            COMPREPLY=( $(compgen -W "audiobook broadcast music night-mode podcast streaming-video" -- "${cur}") )
+            return 0
+            ;;
         -nt|--normalization-type)
             COMPREPLY=( $(compgen -W "ebu rms peak" -- ${cur}) )
             return 0

@@ -83,8 +83,8 @@ def _parse_dispositions(line: str) -> list[str]:
     """
     Get the dispositions from a "Stream #..." line printed by ffmpeg.
 
-    They are the last thing on the line, each in its own parentheses. Only that
-    part is looked at, since a language tag can be called "dub", too.
+    Read only the parenthesized flags at the end of the line. A language
+    tag earlier in the line can also be called "dub".
 
     Args:
         line (str): The stream line
@@ -699,7 +699,7 @@ class MediaFile:
 
     def _replace_link_by_copy(self) -> None:
         """
-        Replace the output file, a hard link to the input file, by a copy of it.
+        Replace the hard link with a copy before stripping tags from the output.
         """
         fd, temp_file = mkstemp(dir=os.path.dirname(self.output_file) or ".")
         os.close(fd)
@@ -1051,8 +1051,8 @@ class MediaFile:
                     skip_normalization = True
 
         # loudnorm reports -inf (stored as -99) when nothing passes its gate,
-        # i.e. for silence or input shorter than one 400 ms block. Any gain
-        # computed from that would be meaningless, unless all files get the same.
+        # e.g. for silence or input shorter than one 400 ms block. Only a
+        # shared album gain can be applied without an individual measurement.
         unmeasurable = (
             self.ffmpeg_normalize.normalization_type == "ebu"
             and not self.ffmpeg_normalize.dynamic
@@ -1242,9 +1242,9 @@ class MediaFile:
         if not has_default and not any(flags):
             return []
 
-        # If a stream type has several streams but no default, ffmpeg marks the
-        # first one as default. A single -disposition option turns this off for
-        # all types, so do the same here, unless it would be off anyway.
+        # ffmpeg normally marks the first of several streams of the same type
+        # as default if none has that flag. Any -disposition disables this
+        # for all types. Restore the defaults when our flags would disable it.
         options: list[str] = []
         if not (
             has_default
@@ -1284,8 +1284,8 @@ class MediaFile:
         """
         Return the encoder settings of each normalized stream.
 
-        With match_source, they were derived from the input streams. Otherwise,
-        all streams use the same settings.
+        With match_source, use the settings chosen for each input stream.
+        Otherwise, use the common settings and resolve PCM bit depth later.
 
         Returns:
             list[StreamEncoding]: The settings, in the order of the streams
@@ -1624,7 +1624,8 @@ class MediaFile:
                             reason = (
                                 f" Reason: the input loudness range ({pass1_stats['input_lra']:.2f} LU) "
                                 f"exceeds the target ({lra_target:.2f} LU). "
-                                "To apply a constant gain instead, use --linear."
+                                "Consider raising the target loudness range or using "
+                                "--keep-loudness-range-target / --keep-lra-above-loudness-range-target."
                             )
                         elif estimated_tp > self.ffmpeg_normalize.true_peak:
                             reason = (
@@ -1639,8 +1640,7 @@ class MediaFile:
                         elif pass1_stats["input_lra"] == 0:
                             reason = (
                                 " Reason: the measured input loudness range is zero; "
-                                "the loudnorm filter requires a nonzero measured range for linear normalization. "
-                                "To apply a constant gain instead, use --linear."
+                                "the loudnorm filter requires a nonzero measured range for linear normalization. For constant gain, use --linear."
                             )
 
                     _logger.warning(

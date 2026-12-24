@@ -67,8 +67,8 @@ def _read_input_list(path: str) -> list[str]:
 
 def _is_hidden_or_junction(path: str) -> bool:
     """
-    Check for entries that --recursive skips: hidden ones and, as os.walk()
-    follows them before Python 3.12, Windows junctions, which can be cyclic.
+    Skip hidden entries and Windows junctions. Before Python 3.12, os.walk()
+    could follow a junction back to a parent folder.
     """
     if os.path.basename(path).startswith("."):
         return True
@@ -91,21 +91,24 @@ def _is_same_folder(path: str, other: str) -> bool:
 
 def find_media_files(folder: str, output_folder: str) -> list[str]:
     """
-    Find all media files below a folder by their extension, in a stable order.
+    List files with known media extensions, sorting names within each folder.
 
-    Hidden files and folders, links to folders and the output folder are
-    skipped. Links to files are included.
+    Include links to files. Skip hidden entries, links to folders, Windows
+    junctions and the output folder when descending into subfolders.
 
     Args:
         folder: The folder to search
-        output_folder: The output folder, which may be inside the folder
+        output_folder: Destination to exclude from the search
 
     Returns:
-        list: Paths of the files, starting with the given folder
+        list: File paths relative to the current directory if folder is relative,
+            or absolute paths if folder is absolute
     """
 
     def warn(e: OSError) -> None:
-        _logger.warning(f"Skipping folder that cannot be read: {e}")
+        _logger.warning(
+            f"Skipping a folder that could not be read. {e}. Check the path and permissions."
+        )
 
     media_files = []
     for parent, folders, files in os.walk(folder, onerror=warn):
@@ -129,7 +132,7 @@ def _expand_folders(
     inputs: list[str], output_folder: str, replaygain: bool
 ) -> tuple[list[str], dict[str, str]]:
     """
-    Replace each folder in the inputs by the media files below it.
+    Expand input folders into lists of media files.
 
     Args:
         inputs: Paths of files and folders
@@ -138,8 +141,8 @@ def _expand_folders(
         replaygain: Only use files that ReplayGain tags can be written to
 
     Returns:
-        tuple: All input files, and the folder in which each file that was not
-            named explicitly was found
+        tuple: Input paths and a mapping from each discovered file to the
+            input folder used to find it. Explicit file paths have no mapping.
     """
 
     def key(path: str) -> str:
@@ -156,12 +159,18 @@ def _expand_folders(
             continue
         # the shell expands "*" to the output folder of an earlier run, too
         if len(inputs) > 1 and _is_same_folder(path, output_folder):
-            _logger.warning(f"Skipping '{path}' because it is the output folder")
+            _logger.warning(
+                f"Skipping '{path}' because it is the output folder. Use -of to select a different destination."
+            )
             continue
         media_files = find_media_files(path, output_folder)
-        _logger.info(f"Found {len(media_files)} media file(s) in '{path}'")
+        _logger.info(
+            f"{path}: Found {len(media_files)} files with recognized media extensions."
+        )
         if not media_files:
-            _logger.warning(f"No media files found in '{path}'")
+            _logger.warning(
+                f"No files with recognized media extensions in '{path}'. Try naming a file directly."
+            )
         for media_file in media_files:
             ext = os.path.splitext(media_file)[1].lower()
             if replaygain and ext not in REPLAYGAIN_EXTS:
@@ -172,7 +181,7 @@ def _expand_folders(
                 found_in[media_file] = path
     if unsupported:
         _logger.warning(
-            f"Skipping {unsupported} file(s) in formats that --replaygain does not support"
+            f"Files skipped because --replaygain cannot tag their format: {unsupported}."
         )
     return input_files, found_in
 
@@ -187,8 +196,8 @@ def _default_output_path(
         input_file: Path to the input file
         output_folder: Folder to write to
         extension: Extension of the output file, without the dot
-        input_folder: Folder in which the input file was found, if any; the
-            subfolders below it are kept
+        input_folder: Root of the folder search, if any. Preserve the path
+            relative to this folder.
     """
     if input_folder is None:
         name = os.path.basename(input_file)
@@ -231,7 +240,8 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
               - `TMP` / `TEMP` / `TMPDIR`
                     Sets the path to the temporary directory in which files are
                     stored before being moved to the final output directory.
-                    Only valid for ReplayGain and when the input file == output file.
+                    Only valid for ReplayGain, trial encodes with --match-source
+                    and when the input file == output file.
                     Note: You need to use full paths.
 
               - `FFMPEG_PATH`
@@ -248,32 +258,30 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
 
     group_io = parser.add_argument_group("File Input/output")
     group_io.add_argument(
-        "input", nargs="*", help="Input media file(s), or folder(s) with --recursive"
+        "input",
+        nargs="*",
+        help="Input media file(s)",
     )
     group_io.add_argument(
         "--input-list",
         type=str,
-        help="Path to a text file containing a line-separated list of input files, "
-        "or folders with --recursive",
+        help="Path to a text file containing a line-separated list of input files",
     )
     group_io.add_argument(
         "--recursive",
         action="store_true",
         help=textwrap.dedent(
             """\
-        Accept folders as input and process all media files below them.
+        Search folders and subfolders for audio and video files. Keep the same
+        subfolders under normalized or choose another output folder with -of.
+        You can't use -o with a folder.
 
-        The subfolders are recreated in the output folder: `<folder>/a/b.mp3`
-        becomes `<output-folder>/a/b.<ext>`. Cannot be combined with `-o`.
+        The search uses file extensions. It skips hidden files and folders,
+        links to folders and the output subfolder. If a file fails the input
+        checks, the program warns you and skips it.
 
-        Media files are found by their extension. Hidden files and folders, links
-        to folders, and the output folder are not searched. Files without audio
-        and files that cannot be read are skipped with a warning.
-
-        With --batch, all files found are treated as ONE album.
-        With --replaygain, the original files in the whole folder are modified.
-
-        Example: ffmpeg-normalize ~/Music --recursive -of out -ext flac
+        --batch treats all inputs as one album. --replaygain writes tags to the
+        original files in all folders searched.
         """
         ),
     )
@@ -347,7 +355,7 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
         "--jobs",
         type=int,
         metavar="N",
-        help="Number of files to process at the same time (default: 1).",
+        help="Process up to N files at once. N must be a positive integer (default: 1).",
         default=FFmpegNormalize.DEFAULTS["jobs"],
     )
     group_general.add_argument(
@@ -444,7 +452,7 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
         "-p",
         "--print-stats",
         action="store_true",
-        help="Print loudness statistics for both passes formatted as JSON to stdout.",
+        help="Print loudness statistics for both passes formatted as JSON to stdout. With --linear, ebu_pass2 is null.",
     )
     group_normalization.add_argument(
         "--print-summary",
@@ -458,7 +466,7 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
         level is the integrated loudness for EBU, the RMS level for RMS, and the
         peak level for peak normalization. Values that are not available are
         shown as `-`. Output values are filter statistics (EBU) or calculated
-        from gain (RMS/peak). Use --verify for separate encoded-output measurements.
+        from gain (--linear/RMS/peak). Use --verify for separate encoded-output measurements.
 
         Can be combined with `--print-stats`, which writes JSON to stdout.
         """
@@ -509,6 +517,9 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
         With --lower-only, the shared gain cannot be positive.
 
         Batch mode works with all normalization types (EBU, RMS, peak).
+
+        For EBU normalization, add --linear to turn every track up or down by
+        the same amount.
         """
         ),
     )
@@ -607,6 +618,7 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
 
         If the measured loudness from the first pass is lower than the target
         loudness then normalization will be skipped for the audio source.
+        With --linear, the program still lowers a track if its true peak exceeds the limit.
 
         For EBU normalization, this compares input integrated loudness to the target level.
         For peak normalization, this compares the input peak level to the target level.
@@ -649,15 +661,16 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
         action="store_true",
         help=textwrap.dedent(
             """\
-        Always apply one constant gain to the whole file, never dynamic processing.
+        Turn the whole track up or down by the same amount (constant gain). This
+        preserves the difference between quiet and loud passages. With --batch,
+        the same gain applies to every track.
 
-        Keeps the dynamics of the input. If the gain would exceed the true peak
-        limit, the target level is lowered as far as needed for that file, and a
-        warning shows by how much. With --batch, all files are lowered equally.
+        If the peaks would be too high, the program lowers the target and tells
+        you by how much. It leaves 0.1 dB below the --true-peak limit.
 
-        The loudness range target is not used. Cannot be combined with --dynamic.
-        Has no effect with peak and RMS normalization, which are always linear, or
-        with --replaygain.
+        You can't combine --linear with --dynamic. --linear has no effect with RMS,
+        peak or --replaygain. The loudness range options, --offset and
+        --auto-lower-loudness-target do not affect the gain.
         """
         ),
     )
@@ -750,11 +763,13 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
         action="store_true",
         help=textwrap.dedent(
             """\
-        Encode each normalized audio stream with the codec, sample rate and
-        approximate bitrate of its input stream, and keep the input file extension.
+        Keep the input extension and try to match each track's codec, sample
+        rate and bitrate. Re-encoding audio such as MP3 or AAC can reduce
+        quality. If the program chooses a different codec, it warns you.
 
-        `-c:a`, `-b:a`, `-ar`, `-ext`, `-o` and `-ofmt` take precedence.
-        Has no effect with `--replaygain`.
+        Options you set on the command line or in a preset take priority (-c:a,
+        -b:a, -ar, -ext, -o and -ofmt). With --replaygain, this option has no
+        effect.
         """
         ),
     )
@@ -963,7 +978,7 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
         help=textwrap.dedent(
             """\
         Output file extension to use for output files that were not explicitly
-        specified. (Default: `mkv`)
+        specified. (Default: `mkv`, or the input extension with --match-source)
         """
         ),
         default=FFmpegNormalize.DEFAULTS["extension"],
@@ -1151,26 +1166,25 @@ def main() -> None:
         )
         sys.exit(1)
 
-    # Replace folders by the media files in them
+    # Expand folder inputs before assigning output paths.
     found_in: dict[str, str] = {}
     folders = [path for path in input_files if os.path.isdir(path)]
     if folders:
         names = ", ".join(f"'{folder}'" for folder in folders)
         if not cli_args.recursive:
-            error(
-                f"Input is a folder: {names}. "
-                "Use --recursive to process all media files in it."
-            )
+            error(f"Use --recursive to search these folders: {names}.")
         if cli_args.output:
             error(
-                f"Cannot use -o/--output with a folder as input: {names}. "
-                "Use -of/--output-folder instead."
+                f"Cannot use -o/--output with a folder ({names}). "
+                "Choose the output folder with -of/--output-folder."
             )
         input_files, found_in = _expand_folders(
             input_files, cli_args.output_folder, cli_args.replaygain
         )
         if not input_files:
-            error(f"No media files to process found in {names}")
+            error(
+                f"No media files to process in {names}. Check the folders and file formats."
+            )
 
     if cli_args.output and len(input_files) > len(cli_args.output):
         _logger.warning(
@@ -1193,16 +1207,16 @@ def main() -> None:
             "Please fix the issues above and try again."
         )
 
-    # Files that were only found by searching a folder may turn out to be unusable
+    # Skip invalid files from a folder search. Explicit inputs must all pass validation.
     unusable: set[str] = set()
     if found_in:
         for input_file in found_in:
             for err in FFmpegNormalize.validate_input_files([input_file]):
-                _logger.warning(f"Skipping: {err}")
+                _logger.warning(f"Skipping input: {err}")
                 unusable.add(input_file)
         input_files = [path for path in input_files if path not in unusable]
         if not input_files:
-            error("None of the media files found can be processed")
+            error("No usable media files remain. Check the warnings for each file.")
 
     output_files: list[str] = []
     for index, input_file in enumerate(input_files):
@@ -1237,9 +1251,7 @@ def main() -> None:
     except FFmpegNormalizeError as e:
         if found_in:
             error(
-                f"{e} Files in the same folder that differ only in their extension, "
-                "and files with the same relative path in two input folders, get the "
-                "same output path. Process them separately with different output folders."
+                f"{e} Process conflicting inputs separately with different output folders (-of)."
             )
         error(e)
 
@@ -1287,7 +1299,9 @@ def main() -> None:
             try:
                 os.makedirs(output_dir, exist_ok=True)
             except OSError as e:
-                error(f"Could not create output folder: {e}")
+                error(
+                    f"Could not create the output folder: {e}. Check the path and permissions or choose another folder with -of."
+                )
 
         try:
             ffmpeg_normalize.add_media_file(input_file, output_file)

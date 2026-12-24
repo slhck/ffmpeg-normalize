@@ -1,6 +1,6 @@
 # Requirements
 
-You need Python 3.11 or higher, and ffmpeg.
+You need Python 3.11 or higher, and ffmpeg. If you still use Python 3.10, use ffmpeg-normalize 1.46.8.
 
 ## ffmpeg
 

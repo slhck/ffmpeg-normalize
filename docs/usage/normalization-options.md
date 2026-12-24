@@ -53,6 +53,31 @@ ffmpeg-normalize input.wav -nt peak -t -1
 
 If instead you want to use dynamic mode, you can use the `--dynamic` option; this will also speed up the normalization process because only one pass is needed.
 
+## Keep the difference between quiet and loud passages
+
+Use `--linear` to turn a whole track up or down by the same amount, as you would with a volume knob. This change in volume is called **gain**.
+
+```bash
+ffmpeg-normalize input.wav --linear -t -16 -o output.wav --print-summary
+```
+
+The program measures the overall loudness of the track in LUFS, or loudness units relative to full scale. Higher values mean louder audio. If the track measures -22 LUFS, reaching the target of -16 LUFS takes 6 dB of gain.
+
+A loud peak can limit that increase. The **true peak** estimates the highest signal level during playback, including peaks between recorded samples. It's measured in decibels relative to full scale (dBTP).
+
+Suppose the track's true peak is -5 dBTP. Adding 6 dB would put it at +1 dBTP, above the default limit of -2 dBTP. Instead, `--linear` adds 2.9 dB, leaving 0.1 dB to spare. The warning gives the new target of -19.1 LUFS. That's 3.1 loudness units (LU) below the requested level.
+
+- Use [`--batch --linear`](album-batch-normalization.md) to apply the same gain to every song on an album.
+- With `--lower-only`, tracks below the target keep their level unless a peak needs to come down.
+- `--threshold` compares the input with the requested target before any reduction. A file that skips normalization can still exceed the peak limit.
+- Silence and clips shorter than 0.4 seconds have no measurable EBU loudness. On their own they get no volume adjustment. In a batch with measurable tracks they get the album gain.
+
+For constant gain throughout, use `--linear`. The second pass then uses the `volume` filter, which avoids the switch to 192 kHz that can happen in dynamic mode. The range options, `--offset` and `--auto-lower-loudness-target` don't affect this gain. You can't combine `--linear` and `--dynamic`.
+
+With `--linear`, the summary estimates loudness and peak from the input measurements and gain. Verification measures the encoded audio separately. If the peak limit reduced the gain, verification uses the lower target.
+
+With `--linear`, `ebu_pass2` is `null` because the second pass uses `volume`.
+
 ## When to use peak versus RMS normalization
 
 R128 normalization may not always be the best choice for every situation due to the complex settings, so peak/RMS are valid alternatives.

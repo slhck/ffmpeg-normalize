@@ -319,14 +319,13 @@ class CommandRunner:
 
     def iterate_output(self, cmd: list[str]) -> Iterator[str]:
         """
-        Run a command and return its standard output line by line, without
-        keeping it in memory. Its error output is discarded.
+        Stream the command's standard output and discard standard error.
 
         Yields:
-            str: A line of the output
+            str: One line of standard output, preserving any line ending.
 
         Raises:
-            RuntimeError: If command returns non-zero exit code
+            FFmpegCommandError: If the command exits with a nonzero status.
         """
         _logger.debug(f"Running command: {shlex.join(cmd)}")
         process = cast(

@@ -4,6 +4,28 @@ This program has a simple API that can be used to integrate it into other Python
 
 The API docs are [available here](https://htmlpreview.github.io/?https://github.com/slhck/ffmpeg-normalize/blob/master/docs-api/ffmpeg_normalize.html).
 
+## Normalize several files at once
+
+This example normalizes two files in parallel. Each track gets its own volume adjustment, which stays the same throughout the track.
+
+```python
+from ffmpeg_normalize import FFmpegNormalize
+
+normalizer = FFmpegNormalize(jobs=2, linear=True, match_source=True)
+normalizer.add_media_file("input.mp3", "normalized.mp3")
+normalizer.add_media_file("input.flac", "normalized.flac")
+normalizer.run_normalization()
+
+for file in normalizer.media_files:
+    print(file.input_file, file.status, file.error)
+```
+
+- `jobs` defaults to 1 and must be a positive integer. With `batch=True`, this limit applies to both analysis and encoding.
+- `linear=True` applies constant gain to each track. It lowers the EBU target if needed to stay below `true_peak`. Add `batch=True` to apply the same gain across files. You can't also set `dynamic=True`.
+- `match_source=True` tries to keep each track's codec, sample rate and approximate bitrate. Explicit `audio_codec`, `sample_rate` and `audio_bitrate` values take precedence.
+
+Pass both paths to `add_media_file()`, including the output extension. Only the CLI searches folders with `--recursive` and generates output names.
+
 ## Custom Environment Variables
 
 If you need to pass custom environment variables to ffmpeg (e.g., for setting `LD_LIBRARY_PATH` or other runtime configuration), use the `ffmpeg_env` context manager:
@@ -42,7 +64,9 @@ for row in normalizer.get_summary():
 print(normalizer.format_summary())
 ```
 
-Values that are not available (for example, EBU output values in a dry run) are `None`. Pass `print_summary=True` to print the table to stderr at the end of `run_normalization()`.
+With `linear=True`, RMS or peak normalization, the summary estimates output levels from the input measurements and gain, even in a dry run.
+
+Values that are not available (for example, EBU output values in a dry run without `linear=True`) are `None`. Pass `print_summary=True` to print the table to stderr at the end of `run_normalization()`.
 
 ## Encoded-output Verification
 
