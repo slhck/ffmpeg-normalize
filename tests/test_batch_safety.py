@@ -229,3 +229,21 @@ def test_explicit_string_and_boolean_defaults_override_presets():
     assert arguments.keep_bit_depth is False
     assert arguments.metadata_disable is True
     assert arguments.output_folder == "normalized"
+
+
+def test_hard_linked_output_does_not_truncate_the_input(tmp_path):
+    source = tmp_path / "in.wav"
+    output = tmp_path / "out.wav"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=30", str(source)],
+        check=True,
+    )
+    os.link(source, output)
+    before = source.read_bytes()
+    normalizer = FFmpegNormalize(normalization_type="peak", target_level=-1)
+    normalizer.add_media_file(str(source), str(output))
+    normalizer.run_normalization()
+    assert normalizer.media_files[0].error is None
+    assert source.read_bytes() == before
+    assert output.stat().st_size == pytest.approx(len(before), rel=0.01)
+    assert output.read_bytes() != before
