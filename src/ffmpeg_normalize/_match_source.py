@@ -17,12 +17,14 @@ from ._cmd_utils import (
     get_muxer_default_audio_encoder,
 )
 from ._errors import FFmpegNormalizeError
+from ._jobs import add_file_name
 
 if TYPE_CHECKING:
     from ._media_file import MediaFile
     from ._streams import AudioStream
 
 _logger = logging.getLogger(__name__)
+_logger.addFilter(add_file_name)
 
 # Codecs that store audio without loss. The PCM variants are handled separately.
 _LOSSLESS_CODECS = {

@@ -30,6 +30,8 @@ from rich.progress import (
 from rich.table import Column
 from rich.theme import Theme
 
+from ._jobs import current_file
+
 THEME = Theme(
     {
         "log.debug": "cyan",
@@ -167,6 +169,8 @@ class ProgressDisplay:
         """
         Show a transient bar for a single ffmpeg run that reports 0-100%.
 
+        The bar shows the file name if several files are processed at the same time.
+
         Args:
             description (str): Label of the bar
 
@@ -176,6 +180,9 @@ class ProgressDisplay:
         if self._progress is None:
             yield lambda _: None
             return
+
+        if name := current_file.get():
+            description = f"{display_name(name)}: {description}"
 
         progress = self._progress
         task_id = progress.add_task(f"  {escape(description)}", total=100)

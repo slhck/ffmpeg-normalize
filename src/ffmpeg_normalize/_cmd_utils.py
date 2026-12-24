@@ -14,8 +14,10 @@ from typing import Any, Iterator, cast
 from ffmpeg_progress_yield import FfmpegProgress
 
 from ._errors import FFmpegNormalizeError
+from ._jobs import add_file_name, running_processes
 
 _logger = logging.getLogger(__name__)
+_logger.addFilter(add_file_name)
 
 _ffmpeg_env_var: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
     "ffmpeg_env", default=None
@@ -250,9 +252,12 @@ class CommandRunner:
         _logger.debug(f"Running command: {shlex.join(cmd)}")
         with FfmpegProgress(cmd, dry_run=self.dry) as ff:
             try:
-                yield from ff.run_command_with_progress(
+                progress = ff.run_command_with_progress(
                     popen_kwargs=_get_ffmpeg_popen_kwargs()
                 )
+                if (processes := running_processes.get()) is not None:
+                    progress = processes.track(ff, progress)
+                yield from progress
             except RuntimeError as e:
                 if isinstance(e, FFmpegCommandError):
                     raise
