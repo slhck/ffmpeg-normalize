@@ -239,12 +239,15 @@ def _measure_bitrates(media_file: MediaFile, stream_ids: list[int]) -> dict[int,
     """
     Measure the average bitrate of audio streams by adding up their packet sizes.
 
-    This reads the whole file once, but does not decode it.
+    This reads the whole file once, but does not decode it. It is skipped if the
+    input options repeat the input, possibly forever, or slow down reading.
 
     Returns:
         dict[int, int]: Bitrate in bits/s by stream ID, where it could be measured
     """
     settings = media_file.ffmpeg_normalize
+    if {"-stream_loop", "-re", "-readrate"} & set(settings.extra_input_options or []):
+        return {}
     _logger.info(f"{media_file.input_file}: Measuring bitrate of streams {stream_ids}")
     cmd = [settings.ffmpeg_exe, "-hide_banner", "-v", "error"]
     cmd.extend(settings.extra_input_options or [])
@@ -252,30 +255,28 @@ def _measure_bitrates(media_file: MediaFile, stream_ids: list[int]) -> dict[int,
     for stream_id in stream_ids:
         cmd.extend(["-map", f"0:{stream_id}"])
     cmd.extend(["-c", "copy", "-f", "framecrc", "-"])
-    try:
-        output = CommandRunner().run_command(cmd).get_output()
-    except RuntimeError as e:
-        _logger.debug(f"Could not measure bitrates: {e}")
-        return {}
-
     time_bases: dict[int, float] = {}
     sizes: dict[int, int] = {}
     durations: dict[int, int] = {}
     first: dict[int, int] = {}
     last: dict[int, int] = {}
-    for line in output.splitlines():
-        if match := re.match(r"#tb (\d+): (\d+)/(\d+)", line):
-            index, num, den = (int(value) for value in match.groups())
-            time_bases[index] = num / den
-        # stream index, dts, pts, duration, size, checksum
-        elif match := re.match(
-            r"(\d+),\s*(-?\d+),\s*-?\w+,\s*(\d+),\s*(\d+),\s*0x", line
-        ):
-            index, dts, duration, size = (int(value) for value in match.groups())
-            sizes[index] = sizes.get(index, 0) + size
-            durations[index] = durations.get(index, 0) + duration
-            first.setdefault(index, dts)
-            last[index] = dts + duration
+    try:
+        for line in CommandRunner().iterate_output(cmd):
+            if match := re.match(r"#tb (\d+): (\d+)/(\d+)", line):
+                index, num, den = (int(value) for value in match.groups())
+                time_bases[index] = num / den
+            # stream index, dts, pts, duration, size, checksum
+            elif match := re.match(
+                r"(\d+),\s*(-?\d+),\s*-?\w+,\s*(\d+),\s*(\d+),\s*0x", line
+            ):
+                index, dts, duration, size = (int(value) for value in match.groups())
+                sizes[index] = sizes.get(index, 0) + size
+                durations[index] = durations.get(index, 0) + duration
+                first.setdefault(index, dts)
+                last[index] = dts + duration
+    except RuntimeError as e:
+        _logger.debug(f"Could not measure bitrates: {e}")
+        return {}
 
     bitrates: dict[int, int] = {}
     for index, stream_id in enumerate(stream_ids):
@@ -345,6 +346,7 @@ def _limit_bitrate(
 def _try_encoder(
     media_file: MediaFile,
     stream_id: int,
+    index: int,
     encoder: str,
     bitrate: int | str | None = None,
     layout_filter: str | None = None,
@@ -365,7 +367,8 @@ def _try_encoder(
         f"aformat=channel_layouts={settings.audio_channels}c"
         if settings.audio_channels
         else None,
-        settings.post_filter,
+        # it may write files, e.g. ametadata=print:file=..., unlike a dry run
+        None if settings.dry_run else settings.post_filter,
         layout_filter,
     ]
     chain = ",".join(item for item in filters if item) or "anull"
@@ -382,6 +385,11 @@ def _try_encoder(
         cmd.extend(["-ar:a:0", str(settings.sample_rate)])
     if settings.output_format:
         cmd.extend(["-f", settings.output_format])
+    # needed for experimental encoders
+    output_options = settings.extra_output_options or []
+    for option, value in zip(output_options, output_options[1:]):
+        if option in ("-strict", "-strict:a", f"-strict:a:{index}"):
+            cmd.extend(["-strict", value])
 
     with TemporaryDirectory() as temp_dir:
         cmd.append(os.path.join(temp_dir, f"trial.{media_file.output_ext}"))
@@ -449,7 +457,7 @@ def _get_candidates(
 
 
 def _choose_encoder(
-    media_file: MediaFile, stream: AudioStream, info: _SourceInfo
+    media_file: MediaFile, stream: AudioStream, index: int, info: _SourceInfo
 ) -> tuple[str, str | None, _TrialResult | None]:
     """
     Choose the first encoder that works and keeps the number of channels.
@@ -480,7 +488,11 @@ def _choose_encoder(
     for encoder in candidates:
         for layout_filter in layout_filters:
             result = _try_encoder(
-                media_file, stream.stream_id, encoder, layout_filter=layout_filter
+                media_file,
+                stream.stream_id,
+                index,
+                encoder,
+                layout_filter=layout_filter,
             )
             if result is not None:
                 break
@@ -527,11 +539,11 @@ def get_source_encodings(
     infos: dict[int, _SourceInfo] = {}
     choices: dict[int, tuple[str, str | None, _TrialResult | None]] = {}
     to_measure: list[int] = []
-    for stream in streams:
+    for index, stream in enumerate(streams):
         stream_id = stream.stream_id
         info = _parse_source_info(media_file.input_info, stream_id)
         infos[stream_id] = info
-        choices[stream_id] = _choose_encoder(media_file, stream, info)
+        choices[stream_id] = _choose_encoder(media_file, stream, index, info)
         if info.codec == "vorbis" and choices[stream_id][0] == "libvorbis":
             # libvorbis maps the nominal bitrate stored in the stream to a quality
             # level, so passing it on gives the same quality and size again
@@ -546,7 +558,7 @@ def get_source_encodings(
     measured = _measure_bitrates(media_file, to_measure) if to_measure else {}
 
     encodings: dict[int, StreamEncoding] = {}
-    for stream in streams:
+    for index, stream in enumerate(streams):
         stream_id = stream.stream_id
         info = infos[stream_id]
         encoder, layout_filter, trial = choices[stream_id]
@@ -566,7 +578,7 @@ def get_source_encodings(
         if bitrate:
             bitrate = _limit_bitrate(encoder, bitrate, sample_rate or 48000, channels)
             if trial and not _try_encoder(
-                media_file, stream_id, encoder, bitrate, layout_filter
+                media_file, stream_id, index, encoder, bitrate, layout_filter
             ):
                 _logger.warning(
                     f"--match-source: {media_file.input_file}: Stream {stream_id}: "

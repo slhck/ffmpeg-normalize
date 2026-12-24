@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shlex
 import shutil
 import stat
@@ -859,6 +860,39 @@ class TestFFmpegNormalize:
             check=True,
         )
         assert float(info.stdout) == pytest.approx(duration, abs=0.01)
+
+    def test_ebu_short_audio_in_long_file_to_flac(self, tmp_path):
+        source = tmp_path / "input.mkv"
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=32x32:r=5:d=6"]
+            + ["-f", "lavfi", "-i", "sine=d=2", str(source)],
+            check=True,
+        )
+        output = tmp_path / "output.flac"
+        ffmpeg_normalize_call([str(source), "-o", str(output), "-vn"])
+        assert output.stat().st_size > 1000
+
+    @pytest.mark.parametrize("name", ["output.wv", "output.flac", "output.wav"])
+    def test_ebu_short_input_with_timed_filter(self, tmp_path, name):
+        source = tmp_path / "input.wav"
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=2", str(source)],
+            check=True,
+        )
+        output = tmp_path / name
+        codec = ["-c:a", "wavpack"] if name.endswith("wv") else []
+        ffmpeg_normalize_call(
+            [str(source), "-o", str(output), *codec]
+            + ["-pof", "volume=0:enable='lt(t,0.5)'"]
+        )
+        result = subprocess.run(
+            ["ffmpeg", "-ss", "1", "-i", str(output), "-af", "volumedetect"]
+            + ["-f", "null", "-"],
+            capture_output=True,
+            text=True,
+        )
+        level = re.search(r"max_volume: (\S+) dB", result.stderr)
+        assert level and float(level[1]) > -40
 
     def test_ebu_leaves_too_short_input_unchanged(self, tmp_path):
         track = tmp_path / "short.wav"

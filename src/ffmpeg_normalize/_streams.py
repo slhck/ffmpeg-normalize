@@ -312,9 +312,17 @@ class AudioStream(MediaStream):
             and input_level is not None
         ):
             gain = applied_gain
-            output_level = input_level + applied_gain
+
+            def add_gain(value: float) -> float:
+                # We store loudnorm's -inf as -99. Peaks below -99 dBTP
+                # are real measurements and still need the gain adjustment.
+                if normalization_type == "ebu" and value == -99:
+                    return value
+                return value + applied_gain
+
+            output_level = add_gain(input_level)
             if input_peak is not None:
-                output_peak = input_peak + applied_gain
+                output_peak = add_gain(input_peak)
 
         if status == "error":
             output_level = output_peak = gain = None
@@ -811,7 +819,10 @@ class AudioStream(MediaStream):
                 )
 
         self.applied_gain = gain
-        self.verification_target_level = stats["input_i"] + gain
+        # -99 stands for unmeasurable loudness
+        self.verification_target_level = (
+            stats["input_i"] + gain if stats["input_i"] > -99 else stats["input_i"]
+        )
         _logger.info(
             f"Adjusting stream {self.stream_id} by {gain:.2f} dB to reach "
             f"{self.verification_target_level:.2f} LUFS"

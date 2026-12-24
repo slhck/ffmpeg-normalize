@@ -11,13 +11,16 @@ import subprocess
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from pathlib import Path
 
 import pytest
 from rich.progress import Progress
 
 from ffmpeg_normalize import FFmpegNormalize, FFmpegNormalizeError, ffmpeg_env
-from ffmpeg_normalize._cmd_utils import get_ffmpeg_exe
+from ffmpeg_normalize._cmd_utils import CommandRunner, get_ffmpeg_exe
+from ffmpeg_normalize._jobs import RunningProcesses, running_processes
 from ffmpeg_normalize._media_file import MediaFile
 
 CLI = [sys.executable, "-m", "ffmpeg_normalize"]
@@ -404,3 +407,59 @@ def test_interrupt_stops_everything(tmp_path, inputs, whole_group, options):
     messages = "".join(re.findall(r"^INFO: .*\n", stderr, re.MULTILINE))
     assert set(re.findall(r"in\d\.wav", messages)) == {"in0.wav", "in1.wav", "in2.wav"}
     assert "ERROR" not in stderr
+
+
+def test_stop_also_kills_other_commands():
+    """Trial encodes and bitrate measurements do not report any progress."""
+    endless = [get_ffmpeg_exe(), "-v", "error", "-re", "-f", "lavfi", "-i", "anullsrc"]
+    commands = [
+        lambda: CommandRunner().run_command([*endless, "-f", "null", "-"]),
+        lambda: list(CommandRunner().iterate_output([*endless, "-f", "framecrc", "-"])),
+    ]
+    for command in commands:
+        processes = RunningProcesses()
+
+        def run():
+            running_processes.set(processes)
+            command()
+
+        pool = ThreadPoolExecutor(max_workers=1)
+        future = pool.submit(copy_context().run, run)
+        try:
+            deadline = time.monotonic() + 10
+            while not processes._processes and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert processes._processes
+        finally:
+            processes.stop()
+        with pytest.raises(RuntimeError):
+            future.result(timeout=10)
+        pool.shutdown()
+        assert not processes._processes
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs SIGINT")
+@pytest.mark.parametrize("jobs", [1, 2])
+def test_interrupt_leaves_no_unfinished_files(tmp_path, inputs, jobs):
+    """The next run would skip them, as they exist already."""
+    folder = tmp_path / "out"
+    process = subprocess.Popen(
+        [*CLI, *map(str, inputs[:2]), "-of", str(folder), "-ext", "wav"]
+        + ["-j", str(jobs), "--dynamic", "-ei=-re -stream_loop -1"],
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
+    )
+    try:
+        deadline = time.monotonic() + 60
+        while len(list(folder.glob("*"))) < jobs and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert len(list(folder.glob("*"))) == jobs
+        process.send_signal(signal.SIGINT)
+        process.wait(timeout=30)
+        assert not list(folder.glob("*"))
+    finally:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass

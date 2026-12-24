@@ -524,3 +524,54 @@ def test_limit_bitrate(
 )
 def test_count_channels(layout: str, channels: int | None) -> None:
     assert _count_channels(layout) == channels
+
+
+def test_dry_run_does_not_run_the_post_filter(tmp_path: Path) -> None:
+    source = _make(tmp_path / "in.mp3", duration=1)
+    marker = tmp_path / "marker"
+    marker.write_text("keep")
+    subprocess.run(
+        [sys.executable, "-m", "ffmpeg_normalize", str(source), "--match-source"]
+        + ["-n", "-pof", "astats=metadata=1,ametadata=mode=print:file=marker"],
+        check=True,
+        cwd=tmp_path,
+    )
+    assert marker.read_text() == "keep"
+
+
+def test_endless_input_is_not_measured(tmp_path: Path) -> None:
+    source = _make(tmp_path / "in.mp3", duration=1)
+    output = tmp_path / "out.mp3"
+    subprocess.run(
+        [sys.executable, "-m", "ffmpeg_normalize", str(source), "--match-source"]
+        + ["--dynamic", "-ei=-stream_loop -1", "-e=-t 2", "-o", str(output)],
+        check=True,
+        timeout=60,
+    )
+    info = MP3(output).info
+    assert info is not None
+    assert info.length == pytest.approx(2, abs=0.1)
+
+
+@pytest.mark.parametrize("option", ["-strict", "-strict:a"])
+def test_experimental_encoder_enabled_by_the_user(tmp_path: Path, option: str) -> None:
+    source = _make(
+        tmp_path / "in.mkv",
+        *("-c:a", "dca", "-strict", "-2", "-b:a", "768k"),
+        rate=48000,
+        duration=2,
+    )
+    output, _ = _match(source, f"-e={option} -2")
+    assert _codecs(output) == ["dts"]
+
+
+def test_experimental_encoder_enabled_for_one_stream(tmp_path: Path) -> None:
+    source = _make(
+        tmp_path / "in.mkv",
+        *("-map", "0:a", "-map", "0:a"),
+        *("-c:a", "dca", "-strict", "-2", "-b:a", "768k"),
+        rate=48000,
+        duration=2,
+    )
+    output, _ = _match(source, "-e=-strict:a:1 -2")
+    assert _codecs(output) == ["ac3", "dts"]

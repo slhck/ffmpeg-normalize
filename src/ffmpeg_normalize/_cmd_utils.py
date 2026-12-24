@@ -7,14 +7,14 @@ import re
 import shlex
 import subprocess
 import sys
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from shutil import which
 from typing import Any, Iterator, cast
 
 from ffmpeg_progress_yield import FfmpegProgress
 
 from ._errors import FFmpegNormalizeError
-from ._jobs import add_file_name, running_processes
+from ._jobs import RunningProcesses, add_file_name, running_processes
 
 _logger = logging.getLogger(__name__)
 _logger.addFilter(add_file_name)
@@ -194,6 +194,11 @@ def describe_error(error: BaseException) -> str:
     return str(error)
 
 
+def _watch(process: subprocess.Popen[bytes]) -> AbstractContextManager[None]:
+    """Make sure that a process ends if the run is interrupted."""
+    return (running_processes.get() or RunningProcesses()).watch(process)
+
+
 class CommandRunner:
     """
     Wrapper for running ffmpeg commands
@@ -300,7 +305,8 @@ class CommandRunner:
             ),
         )
 
-        stdout_bytes, stderr_bytes = p.communicate()
+        with _watch(p):
+            stdout_bytes, stderr_bytes = p.communicate()
 
         stdout = stdout_bytes.decode("utf8", errors="replace")
         stderr = stderr_bytes.decode("utf8", errors="replace")
@@ -310,6 +316,36 @@ class CommandRunner:
 
         self.output = stdout + stderr
         return self
+
+    def iterate_output(self, cmd: list[str]) -> Iterator[str]:
+        """
+        Run a command and return its standard output line by line, without
+        keeping it in memory. Its error output is discarded.
+
+        Yields:
+            str: A line of the output
+
+        Raises:
+            RuntimeError: If command returns non-zero exit code
+        """
+        _logger.debug(f"Running command: {shlex.join(cmd)}")
+        process = cast(
+            subprocess.Popen[bytes],
+            subprocess.Popen(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                **_get_ffmpeg_popen_kwargs(),
+            ),
+        )
+        assert process.stdout is not None
+        with process.stdout, _watch(process):
+            for line in process.stdout:
+                yield line.decode("utf8", errors="replace")
+            process.wait()
+        if process.returncode != 0:
+            raise FFmpegCommandError(cmd, "", returncode=process.returncode)
 
     def get_output(self) -> str:
         if self.output is None:
