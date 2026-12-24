@@ -24,6 +24,7 @@ from ._cmd_utils import (
     get_muxer_default_audio_encoder,
 )
 from ._errors import FFmpegNormalizeError
+from ._jobs import add_file_name
 from ._match_source import StreamEncoding, get_source_encodings
 from ._streams import (
     AudioStream,
@@ -38,6 +39,7 @@ if TYPE_CHECKING:
     from ffmpeg_normalize import FFmpegNormalize
 
 _logger = logging.getLogger(__name__)
+_logger.addFilter(add_file_name)
 
 # Note: this does not contain MP3, see https://github.com/slhck/ffmpeg-normalize/issues/246
 # We may need to remove other formats as well, to be checked.

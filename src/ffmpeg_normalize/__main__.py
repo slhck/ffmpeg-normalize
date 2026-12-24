@@ -343,6 +343,14 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
         help="Do not run normalization, only print what would be done",
     )
     group_general.add_argument(
+        "-j",
+        "--jobs",
+        type=int,
+        metavar="N",
+        help="Number of files to process at the same time (default: 1).",
+        default=FFmpegNormalize.DEFAULTS["jobs"],
+    )
+    group_general.add_argument(
         "-pr",
         "--progress",
         action="store_const",
@@ -1123,6 +1131,7 @@ def main() -> None:
             verify_peak_tolerance=cli_args.verify_peak_tolerance,
             linear=cli_args.linear,
             match_source=cli_args.match_source,
+            jobs=cli_args.jobs,
         )
     except FFmpegNormalizeError as e:
         error(e)

@@ -13,12 +13,14 @@ from ._cmd_utils import (
     get_encoder_sample_formats,
 )
 from ._errors import FFmpegNormalizeError
+from ._jobs import add_file_name
 
 if TYPE_CHECKING:
     from ._ffmpeg_normalize import FFmpegNormalize
     from ._media_file import MediaFile
 
 _logger = logging.getLogger(__name__)
+_logger.addFilter(add_file_name)
 
 _loudnorm_pattern = re.compile(r"\[Parsed_loudnorm_(\d+)")
 

@@ -5,8 +5,10 @@ import logging
 import math
 import os
 import sys
+from collections import defaultdict
 from itertools import chain
-from typing import TYPE_CHECKING, Iterator, Literal
+from threading import Lock
+from typing import TYPE_CHECKING, Callable, Iterator, Literal
 
 from rich import box
 from rich.console import Group, RenderableType
@@ -24,9 +26,12 @@ from ._cmd_utils import (
 )
 from ._console import ProgressDisplay, display_name, get_console
 from ._errors import FFmpegNormalizeError
+from ._jobs import run_parallel
 from ._media_file import MediaFile
 
 if TYPE_CHECKING:
+    from concurrent.futures import Future
+
     from ._streams import LoudnessStatisticsWithMetadata, SummaryRow
 
 _logger = logging.getLogger(__name__)
@@ -145,6 +150,7 @@ class FFmpegNormalize:
         verify_peak_tolerance (float, optional): Allowed peak overshoot in dB. Defaults to 0.1.
         linear (bool, optional): Always apply one constant gain in EBU normalization, never dynamic processing. Lowers the target level as far as needed to respect the true peak limit. Defaults to False.
         match_source (bool, optional): Encode each normalized audio stream with the codec, sample rate and approximate bitrate of its input stream. Defaults to False.
+        jobs (int, optional): Number of files to process at the same time. Defaults to 1.
 
     Raises:
         FFmpegNormalizeError: If the ffmpeg executable is not found or does not support the loudnorm filter.
@@ -200,6 +206,7 @@ class FFmpegNormalize:
         "verify_peak_tolerance": 0.1,
         "linear": False,
         "match_source": False,
+        "jobs": 1,
     }
 
     def __init__(
@@ -250,6 +257,7 @@ class FFmpegNormalize:
         verify_peak_tolerance: float = 0.1,
         linear: bool = False,
         match_source: bool = False,
+        jobs: int = 1,
     ):
         self.ffmpeg_exe = get_ffmpeg_exe()
         self.has_loudnorm_capabilities = ffmpeg_has_loudnorm()
@@ -372,6 +380,10 @@ class FFmpegNormalize:
             raise FFmpegNormalizeError("Verification tolerances must be finite")
         if verify and replaygain:
             raise FFmpegNormalizeError("--verify cannot be combined with --replaygain")
+
+        if not isinstance(jobs, int) or isinstance(jobs, bool) or jobs < 1:
+            raise FFmpegNormalizeError("jobs must be a whole number of at least 1")
+        self.jobs = jobs
 
         if self.output_format in PCM_INCOMPATIBLE_FORMATS:
             if self.audio_codec is not None and "pcm" in self.audio_codec:
@@ -661,6 +673,8 @@ class FFmpegNormalize:
 
         In non-batch mode, each file is processed completely (both passes) before
         moving to the next file.
+
+        If `jobs` is larger than 1, that many files are processed at the same time.
         """
         if (
             self.verify
@@ -734,59 +748,102 @@ class FFmpegNormalize:
 
             # Phase 1: Run first pass on all files to collect measurements
             _logger.info("Phase 1: Analyzing all files...")
-            for index, media_file in self._iter_media_files("Analysis"):
+
+            def analyze(index: int, media_file: MediaFile) -> None:
                 _logger.info(
                     f"Analyzing file {media_file} ({index + 1} of {self.file_count})"
                 )
 
-                try:
-                    # Only run first pass if not in dynamic EBU mode
-                    if not (self.dynamic and self.normalization_type == "ebu"):
-                        media_file._first_pass()
-                    else:
-                        _logger.debug(
-                            "Dynamic EBU mode: First pass skipped for this file."
-                        )
-                except Exception as e:
-                    self._record_failure(media_file, e, "analyzing")
-                    continue
+                # Only run first pass if not in dynamic EBU mode
+                if not (self.dynamic and self.normalization_type == "ebu"):
+                    media_file._first_pass()
+                else:
+                    _logger.debug("Dynamic EBU mode: First pass skipped for this file.")
+
+            self._process_each("Analysis", "analyzing", analyze)
 
             # Phase 2: Calculate batch reference loudness
             batch_reference = self._calculate_batch_reference()
 
             # Phase 3: Run second pass on all files with batch reference
             _logger.info("Phase 2: Normalizing all files...")
-            for index, media_file in self._iter_media_files("Normalization"):
+
+            def normalize_in_batch(index: int, media_file: MediaFile) -> None:
                 # Skip files that already failed during analysis
                 if media_file.status == "error":
                     _logger.debug(f"Skipping {media_file} because its analysis failed")
-                    continue
+                    return
 
                 _logger.info(
                     f"Normalizing file {media_file} ({index + 1} of {self.file_count})"
                 )
 
-                try:
-                    media_file.run_normalization(batch_reference=batch_reference)
-                    if self.verify and not self.dry_run:
-                        media_file.verify_output()
-                except Exception as e:
-                    self._record_failure(media_file, e, "processing")
-                    continue
+                media_file.run_normalization(batch_reference=batch_reference)
+                if self.verify and not self.dry_run:
+                    media_file.verify_output()
+
+            self._process_each("Normalization", "processing", normalize_in_batch)
         else:
             # Non-batch mode: process each file completely before moving to the next
-            for index, media_file in self._iter_media_files("Files"):
+            def normalize(index: int, media_file: MediaFile) -> None:
                 _logger.info(
                     f"Normalizing file {media_file} ({index + 1} of {self.file_count})"
                 )
 
+                media_file.run_normalization()
+                if self.verify and not self.dry_run:
+                    media_file.verify_output()
+
+            self._process_each("Files", "processing", normalize)
+
+    def _process_each(
+        self, description: str, action: str, func: Callable[[int, MediaFile], None]
+    ) -> None:
+        """
+        Call a function for all media files, `jobs` files at a time, and record failures.
+
+        Args:
+            description (str): Label of the overall progress bar
+            action (str): What is being done, for the error message, e.g. "processing"
+            func (Callable[[int, MediaFile], None]): Function to call with the index and the file
+        """
+        if self.jobs == 1 or len(self.media_files) < 2:
+            for index, media_file in self._iter_media_files(description):
                 try:
-                    media_file.run_normalization()
-                    if self.verify and not self.dry_run:
-                        media_file.verify_output()
+                    func(index, media_file)
                 except Exception as e:
-                    self._record_failure(media_file, e, "processing")
-                    continue
+                    self._record_failure(media_file, e, action)
+            return
+
+        run = func
+        if self.replaygain:
+            # The tags are written to the input file, so if the same file was
+            # given more than once, it must not be processed at the same time
+            by_file: defaultdict[object, Lock] = defaultdict(Lock)
+            locks = [by_file[self._file_id(f.input_file)] for f in self.media_files]
+
+            def run(index: int, media_file: MediaFile) -> None:
+                with locks[index]:
+                    func(index, media_file)
+
+        def on_done(media_file: MediaFile, future: Future[None]) -> None:
+            try:
+                future.result()
+            except Exception as e:
+                self._record_failure(media_file, e, action)
+            self.progress_display.advance_overall()
+
+        self.progress_display.start_overall(description, self.file_count)
+        run_parallel(run, self.media_files, self.jobs, on_done)
+
+    @staticmethod
+    def _file_id(path: str) -> object:
+        """Identify a file regardless of the path, e.g. for symlinks and hard links."""
+        try:
+            stat = os.stat(path)
+        except OSError:
+            return path
+        return stat.st_dev, stat.st_ino
 
     @staticmethod
     def _record_failure(media_file: MediaFile, error: Exception, action: str) -> None:
