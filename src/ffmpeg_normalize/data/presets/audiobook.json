@@ -1,0 +1,9 @@
+{
+  "normalization-type": "ebu",
+  "target-level": -18.0,
+  "loudness-range-target": 7.0,
+  "true-peak": -3.5,
+  "dual-mono": true,
+  "sample-rate": 48000,
+  "progress": true
+}

@@ -1,0 +1,9 @@
+{
+  "normalization-type": "ebu",
+  "dynamic": true,
+  "target-level": -20.0,
+  "loudness-range-target": 3.0,
+  "true-peak": -2.0,
+  "sample-rate": 48000,
+  "progress": true
+}
