@@ -14,6 +14,16 @@ Path to a text file containing a line-separated list of input files.
 
 Example: `ffmpeg-normalize --input-list input.txt`
 
+### `--recursive`
+
+Search folders and subfolders for audio and video files. Keep the same subfolders under `normalized` or choose another output folder with `-of`. You can't use `-o` with a folder.
+
+The search uses file extensions. It skips hidden files and folders, links to folders and the output subfolder. If a file fails the input checks, the program warns you and skips it.
+
+`--batch` treats all inputs as one album. `--replaygain` writes tags to the original files in all folders searched.
+
+See [folder examples and file name conflicts](file-input-output.md#normalize-a-folder-and-its-subfolders).
+
 ### `-o OUTPUT [OUTPUT ...], --output OUTPUT [OUTPUT ...]`
 
 Output file names.
@@ -60,6 +70,12 @@ Only print errors
 ### `-n, --dry-run`
 
 Do not run normalization, only print what would be done
+
+### `-j N, --jobs N`
+
+Process up to N files at once. N must be a positive integer (default: 1).
+
+With `--batch`, analysis and encoding each use up to N jobs. See [how to choose a job count](file-input-output.md#process-several-files-at-once).
 
 ### `-pr`, `--progress`
 
@@ -118,7 +134,7 @@ Otherwise, the range is -99 to 0.
 
 ### `-p, --print-stats`
 
-Print loudness statistics for both passes formatted as JSON to stdout.
+Print loudness statistics for both passes formatted as JSON to stdout. With `--linear`, `ebu_pass2` is null.
 
 Each entry also includes a `status` field with the per-file result: `normalized`, `skipped` (already within the `--threshold` of the target, see below), or `error`. When the status is `error`, an additional `error` field has the error message.
 
@@ -130,11 +146,11 @@ For each file and audio stream, the table lists the input level, the output leve
 
 The values depend on the normalization type:
 
-- EBU: integrated loudness in LUFS and true peak in dBTP. The input level comes from the first pass; the output level, output true peak and gain come from the second pass. In dynamic mode, there is no first pass, so the input level comes from the second pass, and the gain is the difference between the integrated output and input loudness.
+- EBU: integrated loudness in LUFS and true peak in dBTP. The input level comes from the first pass; the output level, output true peak and gain come from the second pass. With `--linear`, the output values are computed from the measured input and the applied gain. In dynamic mode, there is no first pass, so the input level comes from the second pass, and the gain is the difference between the integrated output and input loudness.
 - RMS: RMS level and sample peak in dBFS. The output values are computed from the measured input and the applied gain.
 - Peak: peak level in dBFS. The output values are computed from the measured input and the applied gain.
 
-The table labels its output values as filter statistics (EBU) or calculated from applied gain (RMS/peak). These values do not include the effect of a `--post-filter` or the final encoder. Use `--verify` to report separate measurements of the encoded output. In a dry run, output values for EBU are not available, since the second pass does not run. Streams that are not selected for normalization (see `--audio-streams` and `--audio-default-only`) are not listed.
+The table labels its output values as filter statistics (EBU) or calculated from applied gain (`--linear`/RMS/peak). These values do not include the effect of a `--post-filter` or the final encoder. Use `--verify` to report separate measurements of the encoded output. In a dry run, output values for EBU without `--linear` are not available, since the second pass does not run. Streams that are not selected for normalization (see `--audio-streams` and `--audio-default-only`) are not listed.
 
 The summary goes to stderr, so it can be combined with `--print-stats`, which writes JSON to stdout.
 
@@ -160,12 +176,14 @@ Decode and measure the finished output file, then check each normalized audio st
 
 The checks use:
 
-- EBU: integrated loudness in LUFS and true peak in dBTP. The effective target includes batch adjustments and `--auto-lower-loudness-target`.
+- EBU: integrated loudness in LUFS and true peak in dBTP. The effective target includes batch adjustments, `--linear` and `--auto-lower-loudness-target`.
 - RMS: RMS level and sample peak in dBFS. The expected level includes the applied gain, including album headroom limits and `--lower-only`. The sample peak ceiling is 0 dBFS.
 - Peak: sample peak in dBFS. The expected level includes the applied gain; the ceiling is `--target-level`.
 - Files copied through by `--threshold`: their unchanged input level and peak serve as the reference.
 
 A level deviation beyond `--verify-loudness-tolerance` or a peak above its ceiling plus `--verify-peak-tolerance` marks the file as `error` and makes the CLI exit nonzero. Non-finite measurements, such as the loudness of digital silence, fail verification. The output file is kept for inspection.
+
+EBU normalization is an exception. If the first pass records the input loudness as `-99` (too quiet or too short to measure), verification skips the loudness comparison. It still checks the true peak. With `--dynamic`, verification always compares loudness because there is no first pass.
 
 `--print-stats` includes a separate `verification` object for each checked stream, with the encoded `output_stream_id`, measured `output_level` and `output_peak`, `expected_level`, `peak_limit`, the tolerances, `passed`, and `errors`. `--print-summary` prints the measurements separately from the calculated or filter-derived values.
 
@@ -204,6 +222,8 @@ When operating on a group of unrelated files, you usually want all of them at th
 Batch mode works with all normalization types (EBU, RMS, peak). Since the gain depends on all files together, batch mode stops with an error if any output file already exists, instead of skipping it. Use `-f` to overwrite existing outputs.
 
 Example: `ffmpeg-normalize album/*.flac --batch -nt rms -t -20`
+
+For EBU normalization, add `--linear` to turn every track up or down by the same amount.
 
 **Note:** For music albums, RMS or Peak normalization is recommended over EBU. See [Album/Batch Normalization](album-batch-normalization.md) for details.
 
@@ -253,7 +273,7 @@ Range is -99.0 - +99.0.
 
 Whether the audio should not increase in loudness.
 
-If the measured loudness from the first pass is lower than the target loudness then normalization will be skipped for the audio source.
+If the measured loudness from the first pass is lower than the target loudness then normalization will be skipped for the audio source. With `--linear`, the program still lowers a track if its true peak exceeds the limit.
 
 This option works with all normalization types:
 
@@ -274,6 +294,16 @@ This is commonly combined with `--keep-loudness-range-target` to maximize the ch
 Treat mono input files as "dual-mono".
 
 If a mono file is intended for playback on a stereo system, its EBU R128 measurement will be perceptually incorrect. If set, this option will compensate for this effect. Multi-channel input files are not affected by this option.
+
+### `--linear`
+
+Turn the whole track up or down by the same amount (constant gain). This preserves the difference between quiet and loud passages. With `--batch`, the same gain applies to every track.
+
+If the peaks would be too high, the program lowers the target and tells you by how much. It leaves 0.1 dB below the `--true-peak` limit.
+
+You can't combine `--linear` with `--dynamic`. `--linear` has no effect with RMS, peak or `--replaygain`. The loudness range options, `--offset` and `--auto-lower-loudness-target` do not affect the gain.
+
+See [how the peak limit affects loudness](normalization-options.md#keep-the-difference-between-quiet-and-loud-passages).
 
 ### `--dynamic`
 
@@ -298,6 +328,14 @@ Will use PCM audio with input stream bit depth by default. For output containers
 Audio bitrate in bits/s, or with K suffix.
 
 If not specified, will use codec default.
+
+### `--match-source`
+
+Keep the input extension and try to match each track's codec, sample rate and bitrate. Re-encoding audio such as MP3 or AAC can reduce quality. If the program chooses a different codec, it warns you.
+
+Options you set on the command line or in a preset take priority (`-c:a`, `-b:a`, `-ar`, `-ext`, `-o` and `-ofmt`). With `--replaygain`, this option has no effect.
+
+See [how matching works](file-input-output.md#keep-the-input-format-and-audio-settings) for examples and limits.
 
 ### `-ar SAMPLE_RATE, --sample-rate SAMPLE_RATE`
 
@@ -403,6 +441,8 @@ Extra output options are not audio-scoped, so an unrelated option passed there w
 
 This is a Matroska/WebM tag convention; other containers may store it differently. It has no effect together with `--metadata-disable`.
 
+With `--linear`, the tag shows the `volume` filter and its gain.
+
 ## Input/Output Format
 
 ### `-ei EXTRA_INPUT_OPTIONS, --extra-input-options EXTRA_INPUT_OPTIONS`
@@ -439,7 +479,7 @@ If not specified, the format will be inferred by ffmpeg from the output file nam
 
 ### `-ext EXTENSION, --extension EXTENSION`
 
-Output file extension to use for output files that were not explicitly specified. (Default: `mkv`)
+Output file extension to use for output files that were not explicitly specified. (Default: `mkv`, or the input extension with `--match-source`)
 
 ## Environment Variables
 
@@ -449,7 +489,7 @@ The program additionally respects environment variables:
 
 Sets the path to the temporary directory in which files are
 stored before being moved to the final output directory.
-Only valid for ReplayGain and when the input file == output file.
+Only valid for ReplayGain, trial encodes with `--match-source` and when the input file == output file.
 Note: You need to use full paths.
 
 ### `FFMPEG_PATH`

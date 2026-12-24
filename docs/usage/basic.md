@@ -30,6 +30,14 @@ ffmpeg-normalize input.mp3
 
 This will create a file called `normalized/input.mkv` in the current directory, with EBU R128 normalization (target: -23 LUFS) using PCM audio.
 
+Add `--match-source` to keep the MP3 format and write `normalized/input.mp3`.
+
+```bash
+ffmpeg-normalize input.mp3 --match-source
+```
+
+For a whole folder, including subfolders, use [`--recursive`](file-input-output.md#normalize-a-folder-and-its-subfolders). Add `-j 4` to process up to four files at a time.
+
 ### Customizing normalization and output format
 
 You can customize the normalization and output format with various options. For example:
@@ -54,6 +62,8 @@ ffmpeg-normalize picks the audio codec for you, based on the output container:
 
 - For containers that can store uncompressed audio (such as WAV, MKV, or MOV), it uses **PCM** audio, matching the input bit depth. This is lossless, but produces large files.
 - For containers that cannot store PCM (MP3, MP4/M4A, FLAC, Ogg, Opus, WebM), it uses the **same default codec that ffmpeg itself would pick for that container**, so you do not have to specify one. For example:
+
+An MP4 file normally gets AAC audio. With `--match-source`, the program tries to keep each track's original codec, sample rate and approximate bitrate. The program re-encodes the audio, which can reduce quality with formats such as MP3.
 
 For more info, see [How the output audio codec is chosen](file-input-output.md#how-the-output-audio-codec-is-chosen).
 
@@ -82,6 +92,8 @@ This will create a file called `normalized/input.m4a`.
 ## What will get normalized?
 
 By default, all streams from the input file will be written to the output file. For example, if your input is a video with two language tracks and a subtitle track, both audio tracks will be normalized independently. Any video and subtitle tracks will be copied over to the output file.
+
+Players use track flags to identify the default language track, commentary or audio description. Normalized tracks keep these flags when the format supports them. If several audio tracks have no default, the first normally becomes the default. To override a flag, pass `-disposition` with `-e`.
 
 You additionally have several options for controlling which audio streams get normalized. By default, all audio streams are normalized:
 

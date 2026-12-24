@@ -7,7 +7,7 @@
 
 
 
-_shtab_ffmpeg_normalize_option_strings=(-h --help --input-list -o --output -of --output-folder --keep-mtime -f --force -d --debug -v --verbose -q --quiet -n --dry-run -pr --progress --no-progress --version --preset --list-presets -nt --normalization-type -t --target-level -p --print-stats --print-summary --verify --verify-loudness-tolerance --verify-peak-tolerance --replaygain --batch --threshold -lrt --loudness-range-target --keep-loudness-range-target --keep-lra-above-loudness-range-target -tp --true-peak --offset --lower-only --auto-lower-loudness-target --dual-mono --dynamic -as --audio-streams --audio-default-only --keep-other-audio -c:a --audio-codec -b:a --audio-bitrate -ar --sample-rate -ac --audio-channels -koa --keep-original-audio --keep-bit-depth --no-keep-bit-depth -prf --pre-filter -pof --post-filter -vn --video-disable -c:v --video-codec -sn --subtitle-disable -mn --metadata-disable -cn --chapters-disable --write-encoder-settings -ei --extra-input-options -e --extra-output-options -ofmt --output-format -ext --extension)
+_shtab_ffmpeg_normalize_option_strings=(-h --help --input-list --recursive -o --output -of --output-folder --keep-mtime -f --force -d --debug -v --verbose -q --quiet -n --dry-run -j --jobs -pr --progress --no-progress --version --preset --list-presets -nt --normalization-type -t --target-level -p --print-stats --print-summary --verify --verify-loudness-tolerance --verify-peak-tolerance --replaygain --batch --threshold -lrt --loudness-range-target --keep-loudness-range-target --keep-lra-above-loudness-range-target -tp --true-peak --offset --lower-only --auto-lower-loudness-target --dual-mono --linear --dynamic -as --audio-streams --audio-default-only --keep-other-audio -c:a --audio-codec -b:a --audio-bitrate --match-source -ar --sample-rate -ac --audio-channels -koa --keep-original-audio --keep-bit-depth --no-keep-bit-depth -prf --pre-filter -pof --post-filter -vn --video-disable -c:v --video-codec -sn --subtitle-disable -mn --metadata-disable -cn --chapters-disable --write-encoder-settings -ei --extra-input-options -e --extra-output-options -ofmt --output-format -ext --extension)
 
 
 
@@ -17,6 +17,7 @@ _shtab_ffmpeg_normalize___normalization_type_choices=(ebu rms peak)
 _shtab_ffmpeg_normalize_pos_0_nargs='*'
 _shtab_ffmpeg_normalize__h_nargs=0
 _shtab_ffmpeg_normalize___help_nargs=0
+_shtab_ffmpeg_normalize___recursive_nargs=0
 _shtab_ffmpeg_normalize__o_nargs=+
 _shtab_ffmpeg_normalize___output_nargs=+
 _shtab_ffmpeg_normalize___keep_mtime_nargs=0
@@ -46,9 +47,11 @@ _shtab_ffmpeg_normalize___keep_lra_above_loudness_range_target_nargs=0
 _shtab_ffmpeg_normalize___lower_only_nargs=0
 _shtab_ffmpeg_normalize___auto_lower_loudness_target_nargs=0
 _shtab_ffmpeg_normalize___dual_mono_nargs=0
+_shtab_ffmpeg_normalize___linear_nargs=0
 _shtab_ffmpeg_normalize___dynamic_nargs=0
 _shtab_ffmpeg_normalize___audio_default_only_nargs=0
 _shtab_ffmpeg_normalize___keep_other_audio_nargs=0
+_shtab_ffmpeg_normalize___match_source_nargs=0
 _shtab_ffmpeg_normalize__koa_nargs=0
 _shtab_ffmpeg_normalize___keep_original_audio_nargs=0
 _shtab_ffmpeg_normalize___keep_bit_depth_nargs=0

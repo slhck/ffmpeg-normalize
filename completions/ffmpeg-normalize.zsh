@@ -7,6 +7,7 @@ _ffmpeg_normalize() {
 
   args=(
     # File Input/Output
+    '--recursive[Search subfolders and preserve their paths in the output]'
     '--input-list[Read input list from file]:input list:_files'
     '(-o --output)'{-o,--output}'[Output file names]:output file:_files'
     '(-of --output-folder)'{-of,--output-folder}'[Output folder (default: normalized)]:directory:_files -/'
@@ -18,6 +19,10 @@ _ffmpeg_normalize() {
     '(-v --verbose)'{-v,--verbose}'[Print verbose output]'
     '(-q --quiet)'{-q,--quiet}'[Only print errors]'
     '(-n --dry-run)'{-n,--dry-run}'[Do not run normalization, only print what would be done]'
+    '(-j --jobs)'{-j,--jobs}'[Process up to N files at once]:number of jobs:'
+    '--no-progress[Hide progress bars]'
+    '--preset[Load a built-in or custom preset]:preset:(audiobook broadcast music night-mode podcast streaming-video)'
+    '--list-presets[List available presets and exit]'
     '(-pr --progress)'{-pr,--progress}'[Show progress bar for files and streams]'
     '--version[Print version and exit]'
 
@@ -30,6 +35,8 @@ _ffmpeg_normalize() {
     '--verify-loudness-tolerance[Allowed output level deviation in dB/LU]:tolerance:'
     '--verify-peak-tolerance[Allowed output peak overshoot in dB]:tolerance:'
     '--replaygain[Write ReplayGain tags]'
+    '--batch[Treat all inputs as one album]'
+    '--threshold[Skip encoding when all selected tracks are close to the target]:tolerance in dB or LU:'
 
     # EBU Options
     '(-lrt --loudness-range-target)'{-lrt,--loudness-range-target}'[EBU Loudness Range Target in LUFS]:range:'
@@ -40,7 +47,8 @@ _ffmpeg_normalize() {
     '--offset[EBU Offset Gain]:offset:'
     '--lower-only[Do not increase loudness]'
     '--dual-mono[Treat mono input as dual-mono]'
-    '--dynamic[Force dynamic normalization mode]'
+    '(--dynamic)--linear[Turn the entire track up or down by the same amount]'
+    '(--linear)--dynamic[Force dynamic normalization mode]'
 
     # Audio Encoding
     '(-as --audio-streams)'{-as,--audio-streams}'[Select specific audio streams to normalize]:streams:'
@@ -48,6 +56,7 @@ _ffmpeg_normalize() {
     '--keep-other-audio[Keep non-selected audio streams]'
     '(-c:a --audio-codec)'{-c:a,--audio-codec}'[Audio codec]:codec:'
     '(-b:a --audio-bitrate)'{-b:a,--audio-bitrate}'[Audio bitrate]:bitrate:'
+    '--match-source[Keep the input extension and try to match the audio settings]'
     '(-ar --sample-rate)'{-ar,--sample-rate}'[Audio sample rate]:sample rate:'
     '(-ac --audio-channels)'{-ac,--audio-channels}'[Number of audio channels]:channels:'
     '(-koa --keep-original-audio)'{-koa,--keep-original-audio}'[Keep original audio streams]'

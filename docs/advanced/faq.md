@@ -10,6 +10,12 @@ For example:
 ffmpeg-normalize input.wav -o output.m4a -c:a aac -b:a 192k
 ```
 
+If your input is compressed, use [`--match-source`](../usage/file-input-output.md#keep-the-input-format-and-audio-settings) to keep the original format and aim for a similar bitrate.
+
+```bash
+ffmpeg-normalize movie.mp4 --match-source
+```
+
 ## What options should I choose for the EBU R128 filter? What is linear and dynamic mode?
 
 See [the audio normalization options](../usage/normalization-options.md).
@@ -44,7 +50,7 @@ If you decide to run `ffmpeg-normalize` with the default options, it will encode
 
 ## Why are my output files MKV?
 
-I chose MKV as a default output container since it handles almost every possible combination of audio, video, and subtitle codecs. If you know which audio/video codec you want, and which container is supported, use the output options to specify the encoder and output file name manually.
+I chose MKV as a default output container since it handles almost every possible combination of audio, video, and subtitle codecs. If you know which audio/video codec you want, and which container is supported, use the output options to specify the encoder and output file name manually. Use `--match-source` to keep each input extension or `-ext` to choose one extension for all outputs.
 
 ## Which audio codec is used for my output?
 

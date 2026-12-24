@@ -21,6 +21,24 @@ With `--lower-only`, the shared gain is capped at 0 dB. This applies to the albu
 
 For example, if an album's average RMS is -26 dB, and the target is -20 dB, the program will calculate a +6 dB adjustment and apply it to all tracks equally, rather than normalizing each track to -20 dB individually. This will make relatively louder tracks louder, and vice-versa.
 
+## Keep the relative loudness with EBU normalization
+
+To preserve the volume differences between songs with EBU normalization, use `--batch --linear`.
+
+```bash
+ffmpeg-normalize album --recursive --batch --linear --match-source
+```
+
+This command works on Windows too. It preserves the file extensions and subfolders under `normalized`.
+
+All subfolders count as one album. For a library with several albums, run the command once per album and use `-of` to give each a separate output folder.
+
+With `--batch --linear`, the program averages the loudness readings of the selected tracks. Each reading counts equally, regardless of track length. If the average is -26 LUFS and the target is -23 LUFS, the program tries to raise every track by 3 dB. This volume change is called **gain**.
+
+If one track would exceed the [true peak limit](normalization-options.md), the program reduces the gain for the whole album. Even an interlude too short for a loudness reading can limit the gain. It gets the same adjustment as the other tracks.
+
+Use `-j` to [process files in parallel](file-input-output.md#process-several-files-at-once).
+
 ## Usage Examples
 
 ```bash

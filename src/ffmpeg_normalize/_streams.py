@@ -268,6 +268,9 @@ class AudioStream(MediaStream):
         field labels these values; verification, when present, contains separate
         measurements of the encoded output and the check results.
 
+        With linear=True, EBU normalization also calculates output levels from the
+        measured input and the applied gain.
+
         Returns:
             dict: A dictionary with the summary values.
         """
@@ -743,11 +746,11 @@ class AudioStream(MediaStream):
 
     def get_safe_target_level(self, stats: EbuLoudnessStatistics) -> float:
         """
-        Return the highest EBU target level that a constant gain can reach
-        without exceeding the true peak limit, minus a margin of 0.1 LU.
+        Calculate the highest loudness target for constant gain, leaving
+        0.1 dB below the true peak limit.
 
         Args:
-            stats (EbuLoudnessStatistics): The first pass statistics.
+            stats (EbuLoudnessStatistics): Measurements from the first pass.
 
         Returns:
             float: The target level in LUFS.
@@ -760,43 +763,43 @@ class AudioStream(MediaStream):
         self, stats: EbuLoudnessStatistics, estimated_tp: float
     ) -> str:
         """
-        Return how to avoid dynamic mode when the true peak limit is exceeded.
+        Suggest ways to keep a constant gain when the predicted peak is too high.
 
         Args:
-            stats (EbuLoudnessStatistics): The first pass statistics.
+            stats (EbuLoudnessStatistics): Measurements from the first pass.
             estimated_tp (float): True peak in dBTP after linear normalization.
 
         Returns:
-            str: A sentence naming options, with values that work for this file.
+            str: Advice for this stream, including alternative limits when applicable.
         """
         if self.media_file.batch_reference is not None or stats["input_lra"] == 0:
             # The levels of a single file do not apply to the whole batch, and
             # loudnorm never uses linear mode for a loudness range of zero
-            return "To avoid this, use --linear."
+            return (
+                "To keep the difference between quiet and loud passages, use --linear."
+            )
         # Round to the safe side, as loudnorm compares the exact values
         min_tp = math.ceil(estimated_tp * 10 + 0.1) / 10
         max_target = math.floor(self.get_safe_target_level(stats) * 10) / 10
         # the filter does not accept a true peak limit above 0
         raise_tp = (
-            f"raise --true-peak (-tp) to at least {min_tp:.1f}, " if min_tp <= 0 else ""
+            f"raise --true-peak (-tp) to at least {min_tp:.1f}, or "
+            if min_tp <= 0
+            else ""
         )
-        return (
-            f"To avoid this, use --linear, {raise_tp}"
-            f"or lower the target level (-t) to at most {max_target:.1f}."
-        )
+        return f"To avoid this, {raise_tp}lower the target level (-t) to at most {max_target:.1f}. For constant gain, use --linear."
 
     def _get_linear_gain_filter(
         self, stats: EbuLoudnessStatistics, batch_reference: float | None
     ) -> str:
         """
-        Return a volume filter that reaches the EBU target with a constant gain.
+        Build a volume filter for the requested EBU target or a lower safe level.
 
-        The loudnorm filter cannot guarantee that: apart from the loudness range
-        and true peak limits, it also uses dynamic mode if the measured loudness
-        range is zero (e.g. short or steady audio) or the loudness is 0 or more.
+        Use volume because loudnorm can switch to dynamic mode even when
+        peaks are within the limit, for example on a steady tone.
 
         Args:
-            stats (EbuLoudnessStatistics): The first pass statistics.
+            stats (EbuLoudnessStatistics): Measurements from the first pass.
             batch_reference (float | None): Reference loudness for batch mode,
                 which already accounts for the true peak limit.
 
@@ -812,10 +815,9 @@ class AudioStream(MediaStream):
             gain = target_level - stats["input_i"]
             if target_level < requested_level:
                 _logger.warning(
-                    f"{self.media_file.input_file}: Using loudness target {target_level:.2f}, "
-                    f"{requested_level - target_level:.2f} LU below the requested {requested_level:.2f}, "
-                    f"to keep the true peak below {self.ffmpeg_normalize.true_peak} dBTP "
-                    "with a constant gain."
+                    f"{self.media_file.input_file}: --linear set a target of {target_level:.2f} LUFS, "
+                    f"{requested_level - target_level:.2f} LU below the requested {requested_level:.2f} LUFS. "
+                    f"This keeps the estimated true peak below {self.ffmpeg_normalize.true_peak} dBTP."
                 )
 
         self.applied_gain = gain
@@ -824,15 +826,15 @@ class AudioStream(MediaStream):
             stats["input_i"] + gain if stats["input_i"] > -99 else stats["input_i"]
         )
         _logger.info(
-            f"Adjusting stream {self.stream_id} by {gain:.2f} dB to reach "
-            f"{self.verification_target_level:.2f} LUFS"
+            f"Applying {gain:.2f} dB to stream {self.stream_id}. Estimated loudness: "
+            f"{self.verification_target_level:.2f} LUFS."
         )
         return f"volume={gain}dB"
 
     def get_second_pass_opts_ebu(self, batch_reference: float | None = None) -> str:
         """
-        Return second pass loudnorm filter options string for ffmpeg, or a
-        volume filter if linear normalization was requested
+        Return second pass loudnorm filter options string for ffmpeg. Use volume for
+        constant gain with linear=True.
 
         Args:
             batch_reference (float | None, optional): Reference loudness for batch mode.
@@ -927,9 +929,11 @@ class AudioStream(MediaStream):
             and warn_about_fallback
         ):
             _logger.warning(
-                f"{self.media_file.input_file}: The loudness range of {self.loudness_statistics['ebu_pass1']['input_lra']} LU "
-                f"is above the target of {loudness_range_target} LU, so loudnorm will use dynamic mode "
-                "and change the dynamics. To apply a constant gain instead, use --linear."
+                f"{self.media_file.input_file}: Input file had loudness range of {self.loudness_statistics['ebu_pass1']['input_lra']}. "
+                f"This is larger than the loudness range target ({loudness_range_target}). "
+                "Normalization will revert to dynamic mode. Choose a higher target loudness range if you want linear normalization. "
+                "Alternatively, use the --keep-loudness-range-target or --keep-lra-above-loudness-range-target option to keep the target loudness range from "
+                "the input. For constant gain, use --linear."
             )
             will_use_dynamic_mode = True
 

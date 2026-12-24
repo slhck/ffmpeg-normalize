@@ -123,7 +123,9 @@ def test_target_is_lowered_for_true_peak(tmp_path, extra):
     )
     assert result.returncode == 0, result.stderr
     log = " ".join(result.stderr.split())
-    match = re.search(r"target (-\S+), (\S+) LU below the requested -10.00", log)
+    match = re.search(
+        r"target of (-\S+) LUFS, (\S+) LU below the requested -10.00", log
+    )
     assert match, result.stderr
     target, below = map(float, match.groups())
     assert below > 1
@@ -224,8 +226,8 @@ def test_batch_reports_lowered_target_once(tmp_path):
     result = run_cli(*sources, "-of", tmp_path / "out", "--batch", "--linear")
     assert result.returncode == 0, result.stderr
     log = " ".join(result.stderr.split())
-    assert len(re.findall("Lowering all files by", log)) == 1
-    assert "consider using --normalization-type" not in log
+    assert len(re.findall("Reducing album gain by", log)) == 1
+    assert "For true album normalization" not in log
 
 
 def test_lower_only_never_raises_the_level(tmp_path):
@@ -266,11 +268,11 @@ def test_summary_shows_real_levels(tmp_path):
 
 
 def test_dynamic_is_rejected():
-    with pytest.raises(FFmpegNormalizeError, match="mutually exclusive"):
+    with pytest.raises(FFmpegNormalizeError, match="Choose either --linear"):
         FFmpegNormalize(linear=True, dynamic=True)
     result = run_cli("tests/test.mp3", "--linear", "--dynamic")
     assert result.returncode == 1
-    assert "mutually exclusive" in result.stderr
+    assert "Choose either --linear" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -344,7 +346,9 @@ def test_true_peak_advice_for_zero_range_names_only_linear(tmp_path):
     source = make(tmp_path / "in.wav", STEADY)
     result = run_cli(source, "-o", tmp_path / "out.wav", "-t", "-10", "-tp", "-9")
     log = " ".join(result.stderr.split())
-    assert "To avoid this, use --linear." in log
+    assert (
+        "To keep the difference between quiet and loud passages, use --linear." in log
+    )
     assert "(-t) to at most" not in log
 
 

@@ -1,4 +1,4 @@
-"""Choose encoder settings that match the input streams (``match_source``)."""
+"""Select audio encoders and rates for ``match_source``."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ _LOSSY_PCM_CODECS = {"pcm_alaw", "pcm_mulaw", "pcm_vidc"}
 _PCM_CONTAINERS = {"aif", "aifc", "aiff", "au", "caf", "rf64", "w64", "wav"}
 _WMA_CONTAINERS = {"asf", "wma", "wmv"}
 
-# Codecs used by home cinema receivers, for which AC-3 is the closest substitute
+# Try AC-3 before AAC for these home theater codecs.
 _RECEIVER_CODECS = {"dts", "eac3", "mlp", "truehd"}
 
 # Codecs whose frame headers state the actual bitrate. For others, ffmpeg may
@@ -86,7 +86,7 @@ _AUDIO_FORMAT_REGEX = re.compile(r"(\d+) Hz, ([^,]+)")
 
 @dataclass
 class StreamEncoding:
-    """Encoder settings of one normalized output stream."""
+    """Describe how to encode one normalized audio stream."""
 
     # None stands for PCM in the input bit depth
     codec: str | None
@@ -105,9 +105,9 @@ class _SourceInfo:
     channels: int | None
     layout: str | None
     lossless: bool
-    # bitrate in bits/s, if it is known to be accurate
+    # Average bitrate in bits/s when the reported value is reliable
     bitrate: int | None
-    # bitrate in bits/s that may be wrong
+    # Reported bitrate in bits/s, which may be nominal
     nominal_bitrate: int | None
 
 
@@ -195,7 +195,9 @@ def _parse_source_info(input_info: list[str], stream_id: int) -> _SourceInfo:
             start = index
             break
     if start is None:
-        raise FFmpegNormalizeError(f"Could not determine codec of stream {stream_id}")
+        raise FFmpegNormalizeError(
+            f"--match-source: Cannot identify the codec for audio stream {stream_id}. Try again without --match-source."
+        )
 
     stream_lines = [input_info[start]]
     for line in input_info[start + 1 :]:
@@ -219,7 +221,7 @@ def _parse_source_info(input_info: list[str], stream_id: int) -> _SourceInfo:
     accurate = _parse_mkvmerge_bitrate(
         _parse_tags(file_lines), _parse_tags(stream_lines[1:])
     )
-    # MP4 files list the size of each packet, so ffmpeg knows the exact average
+    # MP4 packet sizes let ffmpeg report an average, rounded to kb/s.
     is_mp4 = any(re.match(r"Input #0, mov,", line) for line in input_info)
     if reported and (is_mp4 or codec in _CONSTANT_BITRATE_CODECS):
         accurate = reported
@@ -248,7 +250,9 @@ def _measure_bitrates(media_file: MediaFile, stream_ids: list[int]) -> dict[int,
     settings = media_file.ffmpeg_normalize
     if {"-stream_loop", "-re", "-readrate"} & set(settings.extra_input_options or []):
         return {}
-    _logger.info(f"{media_file.input_file}: Measuring bitrate of streams {stream_ids}")
+    _logger.info(
+        f"{media_file.input_file}: Measuring average audio bitrate for stream IDs {stream_ids}."
+    )
     cmd = [settings.ffmpeg_exe, "-hide_banner", "-v", "error"]
     cmd.extend(settings.extra_input_options or [])
     cmd.extend(["-i", media_file.input_file])
@@ -275,7 +279,7 @@ def _measure_bitrates(media_file: MediaFile, stream_ids: list[int]) -> dict[int,
                 first.setdefault(index, dts)
                 last[index] = dts + duration
     except RuntimeError as e:
-        _logger.debug(f"Could not measure bitrates: {e}")
+        _logger.debug(f"Bitrate measurement failed. {e}")
         return {}
 
     bitrates: dict[int, int] = {}
@@ -298,9 +302,8 @@ def _limit_bitrate(
     encoder: str, bitrate: int, sample_rate: int, channels: int | None
 ) -> int:
     """
-    Return the closest bitrate that an encoder supports.
-
-    Unknown encoders keep the bitrate; a trial encode checks it afterwards.
+    Fit the bitrate to known encoder limits. For other encoders, keep the
+    requested bitrate and let the trial encode test it.
 
     Args:
         encoder (str): The encoder name
@@ -367,7 +370,7 @@ def _try_encoder(
         f"aformat=channel_layouts={settings.audio_channels}c"
         if settings.audio_channels
         else None,
-        # it may write files, e.g. ametadata=print:file=..., unlike a dry run
+        # Skip post-filters that could write files during a dry run.
         None if settings.dry_run else settings.post_filter,
         layout_filter,
     ]
@@ -396,12 +399,14 @@ def _try_encoder(
         try:
             output = CommandRunner().run_command(cmd).get_output()
         except RuntimeError as e:
-            _logger.debug(f"Trial encode with '{encoder}' failed: {e}")
+            _logger.debug(f"Could not encode the test clip with '{encoder}'. {e}")
             return None
 
-    # MPEG-TS accepts any codec, but players do not recognize the stream
+    # Players may ignore audio stored as private data in MPEG-TS.
     if "is muxed as a private data stream" in output:
-        _logger.debug(f"'{encoder}' is not a standard codec for the output format")
+        _logger.debug(
+            f"Skipping '{encoder}' because players may not recognize the audio in this format."
+        )
         return None
 
     lines = [line.strip() for line in output.splitlines()]
@@ -423,7 +428,7 @@ def _try_encoder(
 def _get_candidates(
     media_file: MediaFile, stream: AudioStream, info: _SourceInfo
 ) -> list[str]:
-    """Return the encoders to try for a stream, starting with its own codec."""
+    """List candidate encoders in order of preference for this output format."""
     settings = media_file.ffmpeg_normalize
     if settings.audio_codec:
         return [settings.audio_codec]
@@ -460,7 +465,8 @@ def _choose_encoder(
     media_file: MediaFile, stream: AudioStream, index: int, info: _SourceInfo
 ) -> tuple[str, str | None, _TrialResult | None]:
     """
-    Choose the first encoder that works and keeps the number of channels.
+    Prefer the first working encoder that preserves the channel count.
+    If all reduce it, use the first one that works.
 
     Returns:
         tuple: The encoder, the channel layout filter it needs, and the format
@@ -508,10 +514,10 @@ def _choose_encoder(
     if settings.audio_codec:
         return settings.audio_codec, None, None
     raise FFmpegNormalizeError(
-        f"--match-source: cannot encode stream {stream.stream_id} "
-        f"({info.description}) for "
+        f"--match-source: Could not encode audio stream {stream.stream_id} "
+        f"({info.description}) in format "
         f"'{settings.output_format or media_file.output_ext}'. "
-        "Set another output extension with -ext."
+        "Try another output format, for example -ext mkv or -o output.mkv."
     )
 
 
@@ -519,21 +525,22 @@ def get_source_encodings(
     media_file: MediaFile, streams: list[AudioStream]
 ) -> dict[int, StreamEncoding]:
     """
-    Choose encoder settings for streams, so that the output resembles the input.
+    Choose an encoder, sample rate and bitrate for each selected track.
 
-    Each stream keeps its codec, sample rate and approximate bitrate where the
-    encoder and the output container allow it. Codec, bitrate and sample rate
-    given by the user take precedence.
+    Prefer the input codec when the output format supports it.
+    Test compatible alternatives when needed. Explicit bitrate and sample
+    rate settings take precedence over values inferred from the input.
 
     Args:
         media_file (MediaFile): The file to normalize
         streams (list[AudioStream]): The streams that will be encoded
 
     Returns:
-        dict[int, StreamEncoding]: Encoder settings by stream ID
+        dict[int, StreamEncoding]: Output settings keyed by input stream ID.
 
     Raises:
-        FFmpegNormalizeError: If the output format cannot hold a stream
+        FFmpegNormalizeError: If the input codec is unknown or no automatic
+            encoder choice works for the output format.
     """
     settings = media_file.ffmpeg_normalize
     infos: dict[int, _SourceInfo] = {}
@@ -546,7 +553,7 @@ def get_source_encodings(
         choices[stream_id] = _choose_encoder(media_file, stream, index, info)
         if info.codec == "vorbis" and choices[stream_id][0] == "libvorbis":
             # libvorbis maps the nominal bitrate stored in the stream to a quality
-            # level, so passing it on gives the same quality and size again
+            # level. Reuse it to aim for similar quality.
             info.bitrate = info.nominal_bitrate
         if (
             not settings.audio_bitrate
@@ -581,8 +588,8 @@ def get_source_encodings(
                 media_file, stream_id, index, encoder, bitrate, layout_filter
             ):
                 _logger.warning(
-                    f"--match-source: {media_file.input_file}: Stream {stream_id}: "
-                    f"'{encoder}' rejects {bitrate} bit/s, using its default bitrate"
+                    f"{media_file.input_file}: --match-source could not encode stream {stream_id} "
+                    f"with '{encoder}' at {bitrate} bit/s. Using its default bitrate. Set another rate with -b:a."
                 )
                 bitrate = None
 
@@ -608,11 +615,11 @@ def _log_encoding(
 ) -> None:
     """Report the chosen settings, and warn if they differ from the source."""
     settings = media_file.ffmpeg_normalize
-    name = f"{media_file.input_file}: Stream {stream_id} ({info.description})"
+    name = f"{media_file.input_file}: Stream {stream_id}, {info.description}"
     chosen = f"'{encoding.codec}'"
     if encoding.bitrate:
         chosen += f" at {encoding.bitrate} bit/s"
-    _logger.info(f"{name}: encoding with {chosen}")
+    _logger.info(f"{name}: Encoding with {chosen}.")
 
     same_codec = encoding.codec == _resolve_encoder_for_codec(info.codec) or (
         info.codec.startswith("pcm_") and (encoding.codec or "").startswith("pcm_")
@@ -620,8 +627,8 @@ def _log_encoding(
     if not settings.audio_codec and not same_codec:
         output_format = settings.output_format or media_file.output_ext
         _logger.warning(
-            f"--match-source: {name}: cannot encode this codec for "
-            f"'{output_format}', using {chosen}"
+            f"{name}: --match-source chose {chosen} for '{output_format}'. "
+            "To keep the original codec, try a different output format (-ext or -o)."
         )
     if (
         channels
@@ -632,8 +639,8 @@ def _log_encoding(
         and not settings.post_filter
     ):
         _logger.warning(
-            f"--match-source: {name}: '{encoding.codec}' reduces channels from "
-            f"{info.channels} to {channels}"
+            f"{name}: With --match-source, '{encoding.codec}' reduces the channel count from "
+            f"{info.channels} to {channels}. Choose another encoder with -c:a to keep more channels."
         )
     if (
         "HE-AAC" in info.description
@@ -641,6 +648,6 @@ def _log_encoding(
         and not settings.audio_bitrate
     ):
         _logger.warning(
-            f"--match-source: {name}: encoding HE-AAC as AAC-LC at the same bitrate "
-            "lowers quality, set a higher one with -b:a"
+            f"{name}: With --match-source, encoding HE-AAC as AAC-LC at the same bitrate "
+            "can reduce quality. Use -b:a to set a higher bitrate."
         )

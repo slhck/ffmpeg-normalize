@@ -33,8 +33,23 @@ Batch processing of several input files is possible, including video files.
 - **Python API** — Use programmatically in your Python projects
 - **Shell completions** — Available for bash, zsh, and fish
 - **Album Batch normalization** – Process files jointly, preserving relative loudness
+- **Folders** — Include subfolders with `--recursive` and process several files at once with `--jobs`.
+- **Output format** — Use `--match-source` to keep the file extension and try to match the audio codec, sample rate and bitrate.
+- **Presets** — Choose from six built-in presets or save your own settings.
 
 ## 🆕 What's New
+
+- Version 1.47.0 lets you **normalize a whole folder** with `--recursive`. Use `--match-source` to keep each file's extension and `-j 4` to process up to four files at once. This command recreates the subfolders under `copies`.
+
+    ```bash
+    ffmpeg-normalize Music --recursive --match-source -j 4 -of copies
+    ```
+
+    - Use `--linear` to turn a whole track up or down by the same amount. Add `--batch` to apply the same change to every song on an album.
+    - Try the new `audiobook`, `broadcast` and `night-mode` presets.
+    - Normalized tracks keep flags such as commentary and audio description in formats that support them.
+    - You can now encode short clips to FLAC without setting a sample rate.
+    - **Python 3.11 or later is required.** For Python 3.10, use ffmpeg-normalize 1.46.8.
 
 - Version 1.46.0 is the result of a **bug sweep** with about 20 fixes. Among them: audio tracks keep their own language and title tags when selecting or keeping streams, statistics no longer get mixed up between tracks, float, 8-bit and AIFF PCM outputs work as expected, silent or very short inputs are left unchanged instead of getting a huge gain, ReplayGain tagging is more robust (including the Opus R128 reference level), and presets now support logging options and string or list values. Note that `--batch` now stops with an error when some output files already exist (use `-f` to overwrite), since skipping them would change the gain of the other files.
 

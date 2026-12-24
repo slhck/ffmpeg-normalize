@@ -2,6 +2,43 @@
 
 Here are some examples of how to specify input and output files when using `ffmpeg-normalize`.
 
+## Normalize a folder and its subfolders
+
+Use `--recursive` to normalize an entire music library in one command.
+
+```bash
+ffmpeg-normalize Music --recursive --match-source -of out
+```
+
+With `--match-source`, `Music/Album/song.mp3` becomes `out/Album/song.mp3` and `Music/Album/song.flac` becomes `out/Album/song.flac`. If the file names are unique without their extensions, you can convert all tracks to FLAC by replacing `--match-source` with `-ext flac`.
+
+Use `-of` to choose the destination (default `normalized`). You can't use `-o` with a folder. You can also put folder and file paths in a text file, one per line, and pass it with `--input-list` and `--recursive`.
+
+**To keep the originals, write to a separate folder.** If the only input is the output folder itself, `--match-source -f` can replace the originals.
+
+The search uses file extensions. It skips hidden files and folders, the output subfolder, links to folders and Windows junctions. It includes links to files. If the search misses a file with an unusual extension, pass its path directly.
+
+The program warns you and skips files that fail the initial checks, such as a video without audio. Naming such a file directly on the command line or in an input list stops the run before normalization starts.
+
+Without `--match-source`, both songs in the example would become `out/Album/song.mkv`. If two outputs would share a path, the program stops before writing either one, even with `-f`. To resolve a conflict, process the inputs separately and give each a different output folder with `-of`. An output can't replace another input, even one that failed the initial checks.
+
+- [`--batch`](album-batch-normalization.md) treats all folders as one album. Run once per album to keep them separate.
+- **`--replaygain` changes the original files** throughout the folder tree. It writes tags to supported files and skips other formats.
+
+## Process several files at once
+
+By default, the program processes one file at a time. Use `-j 4` to process up to four at once.
+
+```bash
+ffmpeg-normalize Music --recursive --match-source -j 4 -of copies
+```
+
+Start with two or four jobs for audio files or when copying the video stream. Try adding jobs up to the number of CPU cores. A slow disk or network drive can limit the speed. If you re-encode video, start with one or two jobs because each encoder may already use several cores.
+
+With progress enabled, you see overall progress and a bar for each active encoding job. File paths in the messages help you identify each job. If encoding one file fails, the others continue.
+
+With `--batch`, analysis finishes before encoding begins. The same job limit applies to both stages.
+
 ## Normalize multiple files
 
 Normalize two WAV files and write them to the specified output files with uncompressed PCM WAV as audio codec:
@@ -19,6 +56,14 @@ ffmpeg-normalize file1.wav file2.wav -o file1-normalized.wav file2-normalized.wa
 By default, `ffmpeg-normalize` writes the normalized file directly to its final destination, just like `ffmpeg` itself does. Versions prior to v1.38.0 used a temporary directory.
 
 Note: if the second pass is interrupted, the destination may be left with a partial or overwritten file.
+
+## Resume an interrupted run
+
+Press Ctrl-C to stop all running jobs. If you interrupt a run or encoding fails, the program tries to remove unfinished files it just created. Repeat the command without `-f` to skip existing files and process the rest.
+
+**Check any files you were overwriting with `-f`.** The program normally writes directly to the destination. If that file already existed, an interruption can leave it incomplete.
+
+With `--batch`, existing outputs stop the run. Choose an empty output folder or use `-f` to overwrite them all. Files that fail `--verify` stay on disk for inspection.
 
 ## Overwrite the input file
 
@@ -41,6 +86,10 @@ ffmpeg-normalize *.mkv -c:a aac -b:a 192k
 ## Use Windows for multiple files
 
 Windows does not expand wildcards like `*.mkv` automatically. There are several ways to handle multiple files:
+
+### Whole folder
+
+On Windows, use `--recursive` to process a whole folder without relying on wildcard expansion.
 
 ### PowerShell (recommended)
 
@@ -73,9 +122,38 @@ for %i in (*.mkv) do ffmpeg-normalize "%i" -c:a aac -b:a 192k
 
     CMD loops run `ffmpeg-normalize` once per file. This means `--batch` mode will **not** work, because each invocation only sees a single file. Use one of the methods above if you need batch normalization.
 
+## Keep the input format and audio settings
+
+Use `--match-source` to keep an MP4 video with AAC audio in the same format.
+
+```bash
+ffmpeg-normalize movie.mp4 --match-source
+```
+
+The program copies the video to `normalized/movie.mp4` and re-encodes each normalized audio track. It tries to use the original codec and sample rate and to stay close to the original bitrate. This helps keep compressed files close to their original size. Re-encoding lossy audio such as AAC or MP3 can reduce quality.
+
+To change just the bitrate, set `-b:a`. This example requests 192 kb/s for each AAC track.
+
+```bash
+ffmpeg-normalize movie.mp4 --match-source -b:a 192k -o louder.mp4
+```
+
+Options you set on the command line or in a preset take precedence. Use `-c:a` to choose the encoder and `-ar` for the sample rate. Setting only `-c:a` still lets the program estimate the bitrate for lossy input. If you change the channel count with `-ac`, the estimated bitrate scales with it.
+
+Use `-ext` or `-o` to change the extension. `-ofmt` sets the format without renaming the file.
+
+The program tests the encoder on a few frames, even in a dry run. If it needs to measure the bitrate, it reads the file again without decoding it. Use `-v` to see which encoder it chose.
+
+- If ffmpeg can't use the original codec in the output format, the program tries alternatives and warns about changes. For DTS or E-AC-3, it tries AC-3 before AAC. If no encoder works, try another format with `-ext mkv` or change the file name you gave with `-o`.
+- For lossless input, the program tries to preserve the bit depth and use a lossless codec. A format like MP3 requires lossy encoding.
+- For MP3 with a variable bitrate, the program normally chooses a constant bitrate close to the original average.
+- If you get a warning about HE-AAC becoming AAC-LC, consider raising the bitrate with `-b:a` to reduce quality loss.
+- File size can still change. Vorbis in MKV or WebM can end up smaller, and TrueHD converted to FLAC can get larger.
+- The program drops cover art stored as a video stream when writing `.mka` files, even with `--match-source`.
+
 ## How the output audio codec is chosen
 
-When you do not pass `-c:a`/`--audio-codec`, `ffmpeg-normalize` picks the audio codec for you, based on the output container:
+When you do not pass `-c:a`/`--audio-codec` or `--match-source`, `ffmpeg-normalize` picks the audio codec for you, based on the output container:
 
 - For containers that can store uncompressed audio (such as WAV, MKV, or MOV), it uses **PCM** audio, matching the input bit depth. This is lossless, but produces large files.
 - For containers that cannot store PCM (MP3, MP4/M4A, FLAC, Ogg, Opus, WebM), it uses the **same default codec that ffmpeg itself would pick for that container**, so you do not have to specify one. For example:
