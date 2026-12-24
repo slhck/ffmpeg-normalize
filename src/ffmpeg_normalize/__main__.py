@@ -10,6 +10,7 @@ import locale
 import logging
 import os
 import shlex
+import stat
 import sys
 import textwrap
 from io import StringIO
@@ -24,11 +25,22 @@ from ._console import get_console
 from ._errors import FFmpegNormalizeError
 from ._ffmpeg_normalize import NORMALIZATION_TYPES, FFmpegNormalize
 from ._logger import setup_cli_logger
+from ._media_file import REPLAYGAIN_EXTS
 from ._presets import PresetManager
 
 __version__ = importlib.metadata.version("ffmpeg-normalize")
 
 _logger = logging.getLogger("ffmpeg_normalize.__main__")
+
+# Extensions of the files that --recursive looks for
+MEDIA_EXTS = frozenset(
+    # audio
+    "aac ac3 aif aifc aiff amr ape au caf dff dsf dts eac3 flac m4a m4b mka mp2 "
+    "mp3 mpc mpga oga ogg opus ra spx tak tta w64 wav wma wv "
+    # video
+    "3g2 3gp asf avi divx f4v flv m2ts m4v mkv mov mp4 mpeg mpg mts mxf ogm ogv "
+    "rm rmvb ts vob webm wmv wtv".split()
+)
 
 
 def _read_input_list(path: str) -> list[str]:
@@ -51,6 +63,138 @@ def _read_input_list(path: str) -> list[str]:
             text = data.decode(locale.getpreferredencoding(False))
     with StringIO(text, newline=None) as lines:
         return [line.strip() for line in lines if line.strip()]
+
+
+def _is_hidden_or_junction(path: str) -> bool:
+    """
+    Check for entries that --recursive skips: hidden ones and, as os.walk()
+    follows them before Python 3.12, Windows junctions, which can be cyclic.
+    """
+    if os.path.basename(path).startswith("."):
+        return True
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    # these attributes only exist on Windows
+    hidden = getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_HIDDEN
+    # stat.IO_REPARSE_TAG_MOUNT_POINT, which is only defined on Windows
+    return bool(hidden) or getattr(info, "st_reparse_tag", 0) == 0xA0000003
+
+
+def _is_same_folder(path: str, other: str) -> bool:
+    try:
+        return os.path.samefile(path, other)
+    except OSError:
+        return False
+
+
+def find_media_files(folder: str, output_folder: str) -> list[str]:
+    """
+    Find all media files below a folder by their extension, in a stable order.
+
+    Hidden files and folders, links to folders and the output folder are
+    skipped. Links to files are included.
+
+    Args:
+        folder: The folder to search
+        output_folder: The output folder, which may be inside the folder
+
+    Returns:
+        list: Paths of the files, starting with the given folder
+    """
+
+    def warn(e: OSError) -> None:
+        _logger.warning(f"Skipping folder that cannot be read: {e}")
+
+    media_files = []
+    for parent, folders, files in os.walk(folder, onerror=warn):
+        # os.walk() only descends into the folders left in this list
+        folders[:] = sorted(
+            name
+            for name in folders
+            if not _is_hidden_or_junction(os.path.join(parent, name))
+            and not _is_same_folder(os.path.join(parent, name), output_folder)
+        )
+        media_files.extend(
+            os.path.join(parent, name)
+            for name in sorted(files)
+            if os.path.splitext(name)[1][1:].lower() in MEDIA_EXTS
+            and not _is_hidden_or_junction(os.path.join(parent, name))
+        )
+    return media_files
+
+
+def _expand_folders(
+    inputs: list[str], output_folder: str, replaygain: bool
+) -> tuple[list[str], dict[str, str]]:
+    """
+    Replace each folder in the inputs by the media files below it.
+
+    Args:
+        inputs: Paths of files and folders
+        output_folder: The output folder, which is not searched unless it is
+            the only input
+        replaygain: Only use files that ReplayGain tags can be written to
+
+    Returns:
+        tuple: All input files, and the folder in which each file that was not
+            named explicitly was found
+    """
+
+    def key(path: str) -> str:
+        return os.path.normcase(os.path.abspath(path))
+
+    output_folder = output_folder or os.curdir
+    input_files: list[str] = []
+    found_in: dict[str, str] = {}
+    seen = {key(path) for path in inputs if not os.path.isdir(path)}
+    unsupported = 0
+    for path in inputs:
+        if not os.path.isdir(path):
+            input_files.append(path)
+            continue
+        # the shell expands "*" to the output folder of an earlier run, too
+        if len(inputs) > 1 and _is_same_folder(path, output_folder):
+            _logger.warning(f"Skipping '{path}' because it is the output folder")
+            continue
+        media_files = find_media_files(path, output_folder)
+        _logger.info(f"Found {len(media_files)} media file(s) in '{path}'")
+        if not media_files:
+            _logger.warning(f"No media files found in '{path}'")
+        for media_file in media_files:
+            ext = os.path.splitext(media_file)[1].lower()
+            if replaygain and ext not in REPLAYGAIN_EXTS:
+                unsupported += 1
+            elif key(media_file) not in seen:
+                seen.add(key(media_file))
+                input_files.append(media_file)
+                found_in[media_file] = path
+    if unsupported:
+        _logger.warning(
+            f"Skipping {unsupported} file(s) in formats that --replaygain does not support"
+        )
+    return input_files, found_in
+
+
+def _default_output_path(
+    input_file: str, output_folder: str, extension: str, input_folder: str | None = None
+) -> str:
+    """
+    Get the output path of an input file without an explicit output name.
+
+    Args:
+        input_file: Path to the input file
+        output_folder: Folder to write to
+        extension: Extension of the output file, without the dot
+        input_folder: Folder in which the input file was found, if any; the
+            subfolders below it are kept
+    """
+    if input_folder is None:
+        name = os.path.basename(input_file)
+    else:
+        name = os.path.relpath(input_file, input_folder)
+    return os.path.join(output_folder, f"{os.path.splitext(name)[0]}.{extension}")
 
 
 class HelpFormatter(RawTextRichHelpFormatter):
@@ -103,11 +247,35 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
     )
 
     group_io = parser.add_argument_group("File Input/output")
-    group_io.add_argument("input", nargs="*", help="Input media file(s)")
+    group_io.add_argument(
+        "input", nargs="*", help="Input media file(s), or folder(s) with --recursive"
+    )
     group_io.add_argument(
         "--input-list",
         type=str,
-        help="Path to a text file containing a line-separated list of input files",
+        help="Path to a text file containing a line-separated list of input files, "
+        "or folders with --recursive",
+    )
+    group_io.add_argument(
+        "--recursive",
+        action="store_true",
+        help=textwrap.dedent(
+            """\
+        Accept folders as input and process all media files below them.
+
+        The subfolders are recreated in the output folder: `<folder>/a/b.mp3`
+        becomes `<output-folder>/a/b.<ext>`. Cannot be combined with `-o`.
+
+        Media files are found by their extension. Hidden files and folders, links
+        to folders, and the output folder are not searched. Files without audio
+        and files that cannot be read are skipped with a warning.
+
+        With --batch, all files found are treated as ONE album.
+        With --replaygain, the original files in the whole folder are modified.
+
+        Example: ffmpeg-normalize ~/Music --recursive -of out -ext flac
+        """
+        ),
     )
     group_io.add_argument(
         "-o",
@@ -940,6 +1108,27 @@ def main() -> None:
         )
         sys.exit(1)
 
+    # Replace folders by the media files in them
+    found_in: dict[str, str] = {}
+    folders = [path for path in input_files if os.path.isdir(path)]
+    if folders:
+        names = ", ".join(f"'{folder}'" for folder in folders)
+        if not cli_args.recursive:
+            error(
+                f"Input is a folder: {names}. "
+                "Use --recursive to process all media files in it."
+            )
+        if cli_args.output:
+            error(
+                f"Cannot use -o/--output with a folder as input: {names}. "
+                "Use -of/--output-folder instead."
+            )
+        input_files, found_in = _expand_folders(
+            input_files, cli_args.output_folder, cli_args.replaygain
+        )
+        if not input_files:
+            error(f"No media files to process found in {names}")
+
     if cli_args.output and len(input_files) > len(cli_args.output):
         _logger.warning(
             "There are more input files than output file names given. "
@@ -949,7 +1138,9 @@ def main() -> None:
 
     # Validate all input files upfront before processing
     _logger.debug("Validating all input files before processing...")
-    validation_errors = FFmpegNormalize.validate_input_files(input_files)
+    validation_errors = FFmpegNormalize.validate_input_files(
+        [input_file for input_file in input_files if input_file not in found_in]
+    )
     if validation_errors:
         _logger.error("Validation failed for the following files:")
         for err in validation_errors:
@@ -958,6 +1149,17 @@ def main() -> None:
             f"Validation failed for {len(validation_errors)} file(s). "
             "Please fix the issues above and try again."
         )
+
+    # Files that were only found by searching a folder may turn out to be unusable
+    if found_in:
+        unusable = set()
+        for input_file in found_in:
+            for err in FFmpegNormalize.validate_input_files([input_file]):
+                _logger.warning(f"Skipping: {err}")
+                unusable.add(input_file)
+        input_files = [path for path in input_files if path not in unusable]
+        if not input_files:
+            error("None of the media files found can be processed")
 
     output_files: list[str] = []
     for index, input_file in enumerate(input_files):
@@ -972,11 +1174,11 @@ def main() -> None:
             if output_dir != "" and not os.path.isdir(output_dir):
                 error(f"Output file path {output_dir} does not exist")
         else:
-            output_file = os.path.join(
+            output_file = _default_output_path(
+                input_file,
                 cli_args.output_folder,
-                os.path.splitext(os.path.basename(input_file))[0]
-                + "."
-                + cli_args.extension,
+                cli_args.extension,
+                found_in.get(input_file),
             )
         output_files.append(output_file)
 
@@ -984,6 +1186,12 @@ def main() -> None:
         if not cli_args.replaygain:
             FFmpegNormalize.validate_output_files(input_files, output_files)
     except FFmpegNormalizeError as e:
+        if found_in:
+            error(
+                f"{e} Files in the same folder that differ only in their extension, "
+                "and files with the same relative path in two input folders, get the "
+                "same output path. Process them separately with different output folders."
+            )
         error(e)
 
     # in batch mode, the gain of each file depends on all files, so skipping
@@ -1024,7 +1232,9 @@ def main() -> None:
             continue
 
         output_dir = os.path.dirname(output_file)
-        if output_dir and not cli_args.dry_run:
+        # with --replaygain, nothing is written to the output folder
+        tags_only = cli_args.replaygain and input_file in found_in
+        if output_dir and not cli_args.dry_run and not tags_only:
             os.makedirs(output_dir, exist_ok=True)
 
         try:
