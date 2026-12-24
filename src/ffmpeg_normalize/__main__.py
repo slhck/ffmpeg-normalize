@@ -1194,8 +1194,8 @@ def main() -> None:
         )
 
     # Files that were only found by searching a folder may turn out to be unusable
+    unusable: set[str] = set()
     if found_in:
-        unusable = set()
         for input_file in found_in:
             for err in FFmpegNormalize.validate_input_files([input_file]):
                 _logger.warning(f"Skipping: {err}")
@@ -1230,7 +1230,10 @@ def main() -> None:
 
     try:
         if not cli_args.replaygain:
-            FFmpegNormalize.validate_output_files(input_files, output_files)
+            # the skipped files must not be overwritten either
+            FFmpegNormalize.validate_output_files(
+                [*input_files, *sorted(unusable)], output_files
+            )
     except FFmpegNormalizeError as e:
         if found_in:
             error(
@@ -1281,7 +1284,10 @@ def main() -> None:
         # with --replaygain, nothing is written to the output folder
         tags_only = cli_args.replaygain and input_file in found_in
         if output_dir and not cli_args.dry_run and not tags_only:
-            os.makedirs(output_dir, exist_ok=True)
+            try:
+                os.makedirs(output_dir, exist_ok=True)
+            except OSError as e:
+                error(f"Could not create output folder: {e}")
 
         try:
             ffmpeg_normalize.add_media_file(input_file, output_file)

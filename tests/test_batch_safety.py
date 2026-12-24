@@ -247,3 +247,74 @@ def test_hard_linked_output_does_not_truncate_the_input(tmp_path):
     assert source.read_bytes() == before
     assert output.stat().st_size == pytest.approx(len(before), rel=0.01)
     assert output.read_bytes() != before
+
+
+def test_skipped_hard_link_does_not_change_the_input(tmp_path):
+    source = tmp_path / "in.mp3"
+    output = tmp_path / "out.mp3"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=3"]
+        + ["-metadata", "REPLAYGAIN_TRACK_GAIN=+4.00 dB", str(source)],
+        check=True,
+    )
+    os.link(source, output)
+    before = source.read_bytes()
+    normalizer = FFmpegNormalize(
+        target_level=-22, threshold=10, audio_codec="libmp3lame"
+    )
+    normalizer.add_media_file(str(source), str(output))
+    normalizer.run_normalization()
+    assert normalizer.media_files[0].status == "skipped"
+    assert source.read_bytes() == before
+    assert b"REPLAYGAIN" not in output.read_bytes().upper()
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["in.mp3", "out.mp3"]
+
+
+def test_failed_copy_of_skipped_file(tmp_path, monkeypatch):
+    """Remove an unfinished copy, but never a file made by another program."""
+    source = tmp_path / "in.wav"
+    output = tmp_path / "out.wav"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=3", str(source)],
+        check=True,
+    )
+
+    def run():
+        normalizer = FFmpegNormalize(target_level=-22, threshold=10)
+        normalizer.add_media_file(str(source), str(output))
+        normalizer.run_normalization()
+        assert normalizer.media_files[0].status == "error"
+
+    def failing_copy(_, destination):
+        destination.write(b"part")
+        raise OSError("disk full")
+
+    monkeypatch.setattr("ffmpeg_normalize._media_file.copyfileobj", failing_copy)
+    run()
+    assert not output.exists()
+
+    monkeypatch.setattr(
+        "ffmpeg_normalize._media_file.os.path.lexists",
+        lambda path: output.write_bytes(b"other") and False,
+    )
+    run()
+    assert output.read_bytes() == b"other"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a umask")
+def test_skipped_file_with_restrictive_umask(tmp_path):
+    source = tmp_path / "in.wav"
+    output = tmp_path / "out.wav"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=3", str(source)],
+        check=True,
+    )
+    normalizer = FFmpegNormalize(target_level=-22, threshold=10)
+    normalizer.add_media_file(str(source), str(output))
+    previous = os.umask(0o222)
+    try:
+        normalizer.run_normalization()
+    finally:
+        os.umask(previous)
+    assert normalizer.media_files[0].status == "skipped"
+    assert output.read_bytes() == source.read_bytes()

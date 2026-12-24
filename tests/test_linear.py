@@ -359,3 +359,72 @@ def test_loudness_range_above_loudnorm_maximum(tmp_path):
     assert stats is not None
     stats["input_lra"] = 60
     assert stream.get_second_pass_opts_ebu().startswith("volume=")
+
+
+def test_batch_includes_streams_too_short_to_measure(tmp_path):
+    quiet = make(tmp_path / "quiet.wav", "sine=d=3,volume=-16dB")
+    short = make(tmp_path / "short.wav", "sine=d=0.25,volume=17dB")
+    result = run_cli(
+        *(quiet, short, "--batch", "--linear", "--verify"),
+        *("-of", tmp_path / "out", "-ext", "wav"),
+    )
+    assert result.returncode == 0, result.stderr
+    (first,) = gains(quiet, tmp_path / "out" / "quiet.wav", [(0, 3)])
+    (second,) = gains(short, tmp_path / "out" / "short.wav", [(0, 0.25)])
+    assert first == pytest.approx(second, abs=0.05)
+    assert first < 0
+
+
+def test_lower_only_still_lowers_peaks(tmp_path):
+    source = make(tmp_path / "in.wav", PEAKY.replace("0.9*", "0.99*"))
+    output = tmp_path / "out.wav"
+    arguments = ("--linear", "--lower-only", "--verify", "-o", output)
+    result = run_cli(source, *arguments, "-t", "-10")
+    assert result.returncode == 0, result.stderr
+    assert gains(source, output, [(0, 10)])[0] < -0.5
+
+    # nothing to do if the peak is fine as well
+    source = make(tmp_path / "low.wav", PEAKY.replace("0.9*", "0.3*"))
+    result = run_cli(source, *arguments, "-t", "-10", "-f")
+    assert result.returncode == 0, result.stderr
+    assert gains(source, output, [(0, 10)])[0] == pytest.approx(0, abs=0.05)
+
+
+def test_batch_with_input_below_the_gate(tmp_path):
+    """The shared gain can make a file measurable that was too quiet before."""
+    normal = make(tmp_path / "normal.wav", "sine=d=3,volume=-16dB")
+    faint = make(tmp_path / "faint.wav", "sine=d=3,volume=-53dB")
+    silent = make(tmp_path / "silent.wav", "anullsrc=d=3")
+    result = run_cli(
+        *(normal, faint, silent, "--batch", "--linear", "--verify", "--print-stats"),
+        *("--print-summary", "-of", tmp_path / "out", "-ext", "wav"),
+    )
+    assert result.returncode == 0, result.stderr
+    (row,) = [
+        line
+        for line in result.stderr.splitlines()
+        if re.search(r"-99\.0\s+-99\.0", line)
+    ][:1]
+    assert "-84" not in row
+
+
+def test_batch_with_very_low_target(tmp_path):
+    """A calculated target below -99 is not the same as unmeasurable loudness."""
+    loud = make(
+        tmp_path / "loud.wav",
+        "sine=d=3:r=44100,volume=17dB",
+        "-ar",
+        "44100",
+        "-c:a",
+        "pcm_f32le",
+    )
+    quiet = make(
+        tmp_path / "quiet.wav", "sine=d=3:r=48000,volume=-47dB", "-c:a", "pcm_f32le"
+    )
+    result = run_cli(
+        *(loud, quiet, "--batch", "--linear", "--verify", "-t", "-70"),
+        *("-c:a", "pcm_f32le", "-ext", "wav", "-of", tmp_path / "out"),
+        *("-pof", "volume='if(eq(sample_rate,48000),10000,1)'"),
+    )
+    assert result.returncode != 0
+    assert "differs from expected -1" in result.stderr

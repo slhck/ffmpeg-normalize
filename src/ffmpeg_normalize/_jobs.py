@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import subprocess
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar, copy_context
 from itertools import islice
 from threading import Lock
@@ -71,22 +72,36 @@ class RunningProcesses:
         """
         process: subprocess.Popen[bytes] | None = None
         self._check_stopped()
-        try:
+        with ExitStack() as stack:
             for percentage in progress:
                 if process is None and ff.process is not None:
                     process = ff.process
-                    with self._lock:
-                        self._processes.add(process)
-                    # stop() may have run while the process was being started
-                    self._check_stopped()
+                    stack.enter_context(self.watch(process))
                 yield percentage
+
+    @contextmanager
+    def watch(self, process: subprocess.Popen[bytes]) -> Iterator[None]:
+        """
+        Let stop() kill a process, and make sure that it has ended on exit.
+
+        Args:
+            process (subprocess.Popen[bytes]): The process, which was just started
+
+        Raises:
+            FFmpegNormalizeError: If the run was stopped
+        """
+        try:
+            with self._lock:
+                self._processes.add(process)
+            # stop() may have run while the process was being started
+            self._check_stopped()
+            yield
         finally:
-            if process is not None:
-                if process.poll() is None:
-                    process.kill()
-                    process.wait()
-                with self._lock:
-                    self._processes.discard(process)
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            with self._lock:
+                self._processes.discard(process)
 
     def _check_stopped(self) -> None:
         with self._lock:

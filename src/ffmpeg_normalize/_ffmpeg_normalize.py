@@ -586,8 +586,9 @@ class FFmpegNormalize:
                     if ebu_stats and "input_i" in ebu_stats:
                         if float(ebu_stats["input_i"]) > -99:
                             measurements.append(float(ebu_stats["input_i"]))
-                            if self.linear:
-                                peaks.append(float(ebu_stats["input_tp"]))
+                        # short streams get the shared gain, too
+                        if self.linear and float(ebu_stats["input_tp"]) > -99:
+                            peaks.append(float(ebu_stats["input_tp"]))
                 elif self.normalization_type == "rms":
                     # Get RMS mean value
                     mean = stream.loudness_statistics.get("mean")
@@ -622,7 +623,7 @@ class FFmpegNormalize:
                     "the requested RMS target will not be reached."
                 )
                 batch_reference = safe_reference
-        if self.linear:
+        if self.linear and peaks:
             # same limit as AudioStream.get_safe_target_level(), but shared, so
             # that all files are lowered equally
             safe_reference = self.target_level + max(peaks) - self.true_peak + 0.1

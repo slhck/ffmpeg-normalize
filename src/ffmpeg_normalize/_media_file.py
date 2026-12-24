@@ -7,7 +7,7 @@ from copy import copy
 import os
 import re
 import shlex
-from shutil import copyfile, copymode, rmtree
+from shutil import copyfile, copyfileobj, copymode, rmtree
 from tempfile import mkdtemp, mkstemp
 from typing import TYPE_CHECKING, Iterable, Iterator, Literal, TypedDict, Union
 
@@ -526,10 +526,16 @@ class MediaFile:
                 return value if value is not None and math.isfinite(value) else None
 
             level, peak, expected = finite(level), finite(peak), finite(expected)
+            input_stats = source.loudness_statistics["ebu_pass1"]
             errors: list[str] = []
             if level is None or expected is None:
                 errors.append("output level or expected level is not finite")
-            elif abs(level - expected) > config.verify_loudness_tolerance:
+            elif (
+                # An EBU level of -99 means the input was too quiet or short
+                # to measure. Album gain can make it measurable.
+                not (input_stats is not None and input_stats["input_i"] == -99)
+                and abs(level - expected) > config.verify_loudness_tolerance
+            ):
                 errors.append(
                     f"level {level:.2f} differs from expected {expected:.2f} "
                     f"by more than {config.verify_loudness_tolerance:g} dB/LU"
@@ -649,9 +655,15 @@ class MediaFile:
         if self.output_file == os.devnull:
             return
 
-        if not _is_same_file(self.input_file, self.output_file):
+        if os.path.realpath(self.input_file) != os.path.realpath(self.output_file):
             try:
-                copyfile(self.input_file, self.output_file)
+                if _is_same_file(self.input_file, self.output_file):
+                    # a hard link: only the output may lose its tags below
+                    self._replace_link_by_copy()
+                elif os.path.lexists(self.output_file):
+                    copyfile(self.input_file, self.output_file)
+                else:
+                    self._copy_to_new_file()
             except OSError as e:
                 raise FFmpegNormalizeError(
                     f"Could not copy {self.input_file} to {self.output_file}: {e}"
@@ -669,6 +681,36 @@ class MediaFile:
             self._apply_input_timestamps()
 
         _logger.info(f"Skipped file copied to {self.output_file}")
+
+    def _copy_to_new_file(self) -> None:
+        """
+        Copy the input to a new file. If the copy fails, remove the partial
+        file so the next run can retry.
+        """
+        # Fail if another process created the file after the existence check.
+        output = open(self.output_file, "xb")
+        try:
+            with output, open(self.input_file, "rb") as source:
+                copyfileobj(source, output)
+        except BaseException:
+            with suppress(OSError):
+                os.remove(self.output_file)
+            raise
+
+    def _replace_link_by_copy(self) -> None:
+        """
+        Replace the output file, a hard link to the input file, by a copy of it.
+        """
+        fd, temp_file = mkstemp(dir=os.path.dirname(self.output_file) or ".")
+        os.close(fd)
+        try:
+            copyfile(self.input_file, temp_file)
+            copymode(self.input_file, temp_file)
+            os.replace(temp_file, self.output_file)
+        except BaseException:
+            with suppress(OSError):
+                os.remove(temp_file)
+            raise
 
     def _apply_input_timestamps(self) -> None:
         """
@@ -985,6 +1027,12 @@ class MediaFile:
                     audio_stream.loudness_statistics["ebu_pass1"] is not None
                     and audio_stream.loudness_statistics["ebu_pass1"]["input_i"]
                     < self.ffmpeg_normalize.target_level
+                    # a constant gain can still lower a peak above the limit
+                    and not (
+                        self.ffmpeg_normalize.linear
+                        and audio_stream.loudness_statistics["ebu_pass1"]["input_tp"]
+                        > self.ffmpeg_normalize.true_peak
+                    )
                 ):
                     skip_normalization = True
             elif self.ffmpeg_normalize.normalization_type == "peak":
@@ -1004,10 +1052,11 @@ class MediaFile:
 
         # loudnorm reports -inf (stored as -99) when nothing passes its gate,
         # i.e. for silence or input shorter than one 400 ms block. Any gain
-        # computed from that would be meaningless.
+        # computed from that would be meaningless, unless all files get the same.
         unmeasurable = (
             self.ffmpeg_normalize.normalization_type == "ebu"
             and not self.ffmpeg_normalize.dynamic
+            and not (self.ffmpeg_normalize.linear and self.batch_reference is not None)
             and audio_stream.loudness_statistics["ebu_pass1"] is not None
             and audio_stream.loudness_statistics["ebu_pass1"]["input_i"] <= -99
         )
@@ -1050,13 +1099,11 @@ class MediaFile:
 
         filter_chain.append(normalization_filter)
 
-        # For input shorter than its 3 s window, loudnorm outputs a single frame,
-        # which is too large for the FLAC encoder. The duration is only that of
-        # the container, so leave some margin.
-        if (
-            normalization_filter.startswith("loudnorm")
-            and audio_stream.duration is not None
-            and audio_stream.duration < 4
+        # loudnorm can emit a clip under 3 seconds as one frame. Split it
+        # so timed filters can change mid-clip and encoders get smaller frames.
+        # Allow an extra second because the container can outlast the audio.
+        if normalization_filter.startswith("loudnorm") and (
+            audio_stream.duration is None or audio_stream.duration < 4
         ):
             filter_chain.append("asetnsamples=4096:pad=0")
 
@@ -1082,6 +1129,11 @@ class MediaFile:
             encoding = self._source_encodings.get(audio_stream.stream_id)
             if encoding is not None and encoding.layout_filter:
                 filter_chain.append(encoding.layout_filter)
+            codec = self._get_audio_codec() if encoding is None else encoding.codec
+            if codec == "flac" and self.ffmpeg_normalize.normalization_type == "ebu":
+                # Limit the frame size for FLAC even in long files. The audio
+                # may end early or a filter may trim it.
+                filter_chain.append("asetnsamples=4096:pad=0")
             self._stream_filter_chains[audio_stream.stream_id] = filter_chain
 
             input_label = f"[0:{audio_stream.stream_id}]"

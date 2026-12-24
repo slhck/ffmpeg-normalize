@@ -397,3 +397,20 @@ def test_undecodable_file_name(tmp_path):
         result = run("in", "--recursive", cwd=tmp_path)
         assert result.returncode == 0, result.stderr
     assert os.listdir(tmp_path / "normalized") == [os.fsdecode(b"caf\xe9.mkv")]
+
+
+def test_skipped_file_is_not_overwritten(tmp_path: Path) -> None:
+    video = make_silent_video(tmp_path / "in" / "x.mkv")
+    make_audio(tmp_path / "in" / "x.mp3")
+    before = video.read_bytes()
+    result = run("--recursive", "in", "-of", "in", "-f", cwd=tmp_path)
+    assert result.returncode == 1
+    assert video.read_bytes() == before
+
+
+def test_output_folder_blocked_by_file(tmp_path: Path) -> None:
+    make_audio(tmp_path / "in" / "album" / "x.mp3")
+    touch(tmp_path / "out" / "album")
+    result = run("--recursive", "in", "-of", "out", cwd=tmp_path)
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
