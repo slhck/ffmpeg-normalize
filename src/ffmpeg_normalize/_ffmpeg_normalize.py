@@ -136,6 +136,7 @@ class FFmpegNormalize:
         verify (bool, optional): Measure the encoded output and check its effective target and peak ceiling. Defaults to False. Not available with ReplayGain; skipped during dry runs.
         verify_loudness_tolerance (float, optional): Allowed level deviation in dB/LU. Defaults to 0.5.
         verify_peak_tolerance (float, optional): Allowed peak overshoot in dB. Defaults to 0.1.
+        linear (bool, optional): Always apply one constant gain in EBU normalization, never dynamic processing. Lowers the target level as far as needed to respect the true peak limit. Defaults to False.
 
     Raises:
         FFmpegNormalizeError: If the ffmpeg executable is not found or does not support the loudnorm filter.
@@ -189,6 +190,7 @@ class FFmpegNormalize:
         "verify": False,
         "verify_loudness_tolerance": 0.5,
         "verify_peak_tolerance": 0.1,
+        "linear": False,
     }
 
     def __init__(
@@ -237,6 +239,7 @@ class FFmpegNormalize:
         verify: bool = False,
         verify_loudness_tolerance: float = 0.5,
         verify_peak_tolerance: float = 0.1,
+        linear: bool = False,
     ):
         self.ffmpeg_exe = get_ffmpeg_exe()
         self.has_loudnorm_capabilities = ffmpeg_has_loudnorm()
@@ -376,6 +379,23 @@ class FFmpegNormalize:
                 "ReplayGain only works for EBU normalization type for now."
             )
 
+        if linear and self.dynamic:
+            raise FFmpegNormalizeError(
+                "Options --linear and --dynamic are mutually exclusive! "
+                "Please choose just one of the two options."
+            )
+        if linear and self.normalization_type != "ebu":
+            _logger.warning(
+                f"--linear has no effect with {self.normalization_type} normalization, "
+                "which always applies a constant gain."
+            )
+        elif linear and self.replaygain:
+            _logger.warning(
+                "--linear has no effect with --replaygain, which only writes tags."
+            )
+        # from here on, this implies EBU normalization that writes audio
+        self.linear = linear and self.normalization_type == "ebu" and not replaygain
+
         # Validate stream selection options
         if self.audio_streams is not None and self.audio_default_only:
             raise FFmpegNormalizeError(
@@ -510,7 +530,8 @@ class FFmpegNormalize:
         Calculate a shared reference from the selected streams' measurements.
 
         Peak mode uses the highest sample peak. RMS mode uses the average RMS,
-        with gain capped by the highest sample peak. EBU uses average LUFS.
+        with gain capped by the highest sample peak. EBU uses average LUFS, with
+        gain capped by the highest true peak if --linear is set.
 
         Returns:
             float | None: The batch reference loudness value, or None if no measurements found.
@@ -535,6 +556,8 @@ class FFmpegNormalize:
                     if ebu_stats and "input_i" in ebu_stats:
                         if float(ebu_stats["input_i"]) > -99:
                             measurements.append(float(ebu_stats["input_i"]))
+                            if self.linear:
+                                peaks.append(float(ebu_stats["input_tp"]))
                 elif self.normalization_type == "rms":
                     # Get RMS mean value
                     mean = stream.loudness_statistics.get("mean")
@@ -569,7 +592,20 @@ class FFmpegNormalize:
                     "the requested RMS target will not be reached."
                 )
                 batch_reference = safe_reference
-        if self.lower_only and self.normalization_type in ("peak", "rms"):
+        if self.linear:
+            # same limit as AudioStream.get_safe_target_level(), but shared, so
+            # that all files are lowered equally
+            safe_reference = self.target_level + max(peaks) - self.true_peak + 0.1
+            if safe_reference > batch_reference:
+                _logger.warning(
+                    f"Lowering all files by {safe_reference - batch_reference:.2f} LU below "
+                    f"the requested target of {self.target_level:.2f} LUFS, to keep "
+                    f"the true peak below {self.true_peak} dBTP with a constant gain."
+                )
+                batch_reference = safe_reference
+        if self.lower_only and (
+            self.normalization_type in ("peak", "rms") or self.linear
+        ):
             batch_reference = max(batch_reference, self.target_level)
         _logger.debug(f"Batch mode: Measurements for batch reference: {measurements}")
         _logger.info(
@@ -659,7 +695,7 @@ class FFmpegNormalize:
             )
 
             # Recommend RMS/Peak for album normalization instead of EBU
-            if self.normalization_type == "ebu":
+            if self.normalization_type == "ebu" and not self.linear:
                 _logger.warning(
                     "Using EBU R128 normalization with --batch. For true album normalization where "
                     "all tracks are shifted by the same amount, consider using --normalization-type rms "
@@ -789,6 +825,8 @@ class FFmpegNormalize:
             )
             if self.dynamic:
                 header += ", dynamic mode"
+            if self.linear:
+                header += ", linear mode"
             columns = ["Input (LUFS)", "Output (LUFS)", "True peak (dBTP)", "Gain (dB)"]
         elif self.normalization_type == "rms":
             header = f"RMS normalization, target: {self.target_level:.1f} dBFS"
@@ -825,6 +863,10 @@ class FFmpegNormalize:
 
         verifications: list[tuple[str, bool]] = []
         notes: list[str] = []
+        if self.linear:
+            notes.append(
+                "With --linear, EBU output values are calculated from the applied gain."
+            )
         verified = [row for row in rows if "verification" in row]
         if verified:
             level_unit = "LUFS" if self.normalization_type == "ebu" else "dBFS"

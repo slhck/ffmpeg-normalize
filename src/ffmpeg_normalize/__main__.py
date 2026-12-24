@@ -637,6 +637,24 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
     )
 
     group_ebu.add_argument(
+        "--linear",
+        action="store_true",
+        help=textwrap.dedent(
+            """\
+        Always apply one constant gain to the whole file, never dynamic processing.
+
+        Keeps the dynamics of the input. If the gain would exceed the true peak
+        limit, the target level is lowered as far as needed for that file, and a
+        warning shows by how much. With --batch, all files are lowered equally.
+
+        The loudness range target is not used. Cannot be combined with --dynamic.
+        Has no effect with peak and RMS normalization, which are always linear, or
+        with --replaygain.
+        """
+        ),
+    )
+
+    group_ebu.add_argument(
         "--dynamic",
         action="store_true",
         help=textwrap.dedent(
@@ -1087,6 +1105,7 @@ def main() -> None:
             verify=cli_args.verify,
             verify_loudness_tolerance=cli_args.verify_loudness_tolerance,
             verify_peak_tolerance=cli_args.verify_peak_tolerance,
+            linear=cli_args.linear,
         )
     except FFmpegNormalizeError as e:
         error(e)
