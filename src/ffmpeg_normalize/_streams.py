@@ -829,7 +829,9 @@ class AudioStream(MediaStream):
 
         # In dynamic mode, we can do everything in one pass, and we do not have first pass stats
         if self.media_file.ffmpeg_normalize.dynamic:
-            if not self.ffmpeg_normalize.sample_rate:
+            if not (
+                self.ffmpeg_normalize.sample_rate or self.ffmpeg_normalize.match_source
+            ):
                 _logger.warning(
                     "In dynamic mode, the sample rate will automatically be set to 192 kHz by the loudnorm filter. "
                     "Specify -ar/--sample-rate to override it."
@@ -918,7 +920,9 @@ class AudioStream(MediaStream):
             )
             will_use_dynamic_mode = True
 
-        if will_use_dynamic_mode and not self.ffmpeg_normalize.sample_rate:
+        if will_use_dynamic_mode and not (
+            self.ffmpeg_normalize.sample_rate or self.ffmpeg_normalize.match_source
+        ):
             _logger.warning(
                 "In dynamic mode, the sample rate will automatically be set to 192 kHz by the loudnorm filter. "
                 "Specify -ar/--sample-rate to override it."
