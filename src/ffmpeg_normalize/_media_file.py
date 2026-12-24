@@ -45,6 +45,48 @@ ONE_STREAM = {"aac", "ast", "flac", "mp3", "wav"}
 # Input files that _write_replaygain_tags() can write to
 REPLAYGAIN_EXTS = {".mp3", ".mp4", ".m4a", ".m4v", ".mov", ".ogg", ".opus"}
 
+# Stream dispositions that make sense for audio, as named by ffmpeg's
+# -disposition option. When printing a stream, ffmpeg writes "hearing impaired"
+# or "non-diegetic" instead.
+DISPOSITIONS = (
+    "default",
+    "dub",
+    "original",
+    "comment",
+    "lyrics",
+    "karaoke",
+    "forced",
+    "hearing_impaired",
+    "visual_impaired",
+    "clean_effects",
+    "non_diegetic",
+    "captions",
+    "descriptions",
+    "metadata",
+    "dependent",
+)
+
+
+def _parse_dispositions(line: str) -> list[str]:
+    """
+    Get the dispositions from a "Stream #..." line printed by ffmpeg.
+
+    They are the last thing on the line, each in its own parentheses. Only that
+    part is looked at, since a language tag can be called "dub", too.
+
+    Args:
+        line (str): The stream line
+
+    Returns:
+        list[str]: Dispositions, as named by ffmpeg's -disposition option
+    """
+    match = re.search(r"(?: \([a-z -]+\))+$", line)
+    if match is None:
+        return []
+    printed = re.findall(r"\(([a-z -]+)\)", match.group())
+    names = [name.replace(" ", "_").replace("-", "_") for name in printed]
+    return [name for name in names if name in DISPOSITIONS]
+
 
 def _to_ms(**kwargs: str) -> int:
     hour = int(kwargs.get("hour", 0))
@@ -102,6 +144,8 @@ class MediaFile:
         self.streams: StreamDict = {"audio": {}, "video": {}, "subtitle": {}}
         # stream ids of attachments, e.g. fonts used by styled subtitles
         self.attachment_streams: list[int] = []
+        # disposition flags (e.g. default, comment) per stream id
+        self.stream_dispositions: dict[int, list[str]] = {}
         self.temp_file: Union[str, None] = None
         self.batch_reference: float | None = None
         # Second-pass filter chain per normalized audio stream, keyed by stream
@@ -168,15 +212,11 @@ class MediaFile:
                 break
 
         # First pass: parse disposition flags for each stream
-        stream_dispositions: dict[int, bool] = {}
-
         for line in output_lines:
             if line.startswith("Stream"):
                 if stream_id_match := re.search(r"#0:([\d]+)", line):
                     stream_id = int(stream_id_match.group(1))
-                    # Check if (default) appears on the Stream line
-                    is_default = "(default)" in line
-                    stream_dispositions[stream_id] = is_default
+                    self.stream_dispositions[stream_id] = _parse_dispositions(line)
 
         # Second pass: parse stream information
         duration = None
@@ -198,7 +238,7 @@ class MediaFile:
             else:
                 continue
 
-            is_default = stream_dispositions.get(stream_id, False)
+            is_default = "default" in self.stream_dispositions.get(stream_id, [])
 
             if "Audio" in line:
                 _logger.debug(
@@ -1096,6 +1136,65 @@ class MediaFile:
             )
         return encoder
 
+    def _get_disposition_options(
+        self,
+        streams_to_normalize: list[AudioStream],
+        streams_to_passthrough: list[AudioStream],
+    ) -> list[str]:
+        """
+        Return the options that carry the input's disposition flags (default,
+        comment, visual_impaired, ...) over to the normalized streams.
+
+        Filter outputs have no disposition of their own. Copied streams keep
+        theirs without any option.
+
+        Returns:
+            list[str]: ffmpeg options, empty if there is nothing to carry over
+        """
+        flags = [
+            list(self.stream_dispositions[stream.stream_id])
+            for stream in streams_to_normalize
+        ]
+        has_default = any(s.is_default for s in self.streams["audio"].values())
+        if not has_default and not any(flags):
+            return []
+
+        # If a stream type has several streams but no default, ffmpeg marks the
+        # first one as default. A single -disposition option turns this off for
+        # all types, so do the same here, unless it would be off anyway.
+        options: list[str] = []
+        if not (
+            has_default
+            or self.ffmpeg_normalize.keep_original_audio
+            or any(
+                option.startswith("-disposition")
+                for option in self.ffmpeg_normalize.extra_output_options or []
+            )
+        ):
+            if len(streams_to_normalize) + len(streams_to_passthrough) > 1:
+                flags[0].insert(0, "default")
+
+            other_streams: dict[str, list[int]] = {}
+            if self._can_write_output_video():
+                other_streams["v"] = list(self.streams["video"])
+            if not self.ffmpeg_normalize.subtitle_disable:
+                other_streams["s"] = list(self.streams["subtitle"])
+            for stream_key, stream_ids in other_streams.items():
+                if len(stream_ids) < 2 or any(
+                    "default" in self.stream_dispositions[stream_id]
+                    for stream_id in stream_ids
+                ):
+                    continue
+                for idx, stream_id in enumerate(stream_ids):
+                    video_stream = self.streams["video"].get(stream_id)
+                    if video_stream is None or not video_stream.attached_pic:
+                        options.extend([f"-disposition:{stream_key}:{idx}", "+default"])
+                        break
+
+        for idx, names in enumerate(flags):
+            options.extend([f"-disposition:a:{idx}", "+".join(names) or "0"])
+        return options
+
     def _second_pass(self) -> Iterator[float]:
         """
         Construct the second pass command and run it.
@@ -1218,12 +1317,9 @@ class MediaFile:
             cmd.extend([f"-c:a:{output_audio_idx}", "copy"])
             output_audio_idx += 1
 
-        # filter outputs carry no disposition, so without this the muxer would
-        # mark the first audio stream as default instead of the input's default
-        if any(stream.is_default for stream in all_audio_streams):
-            for idx, audio_stream in enumerate(streams_to_normalize):
-                disposition = "default" if audio_stream.is_default else "0"
-                cmd.extend([f"-disposition:a:{idx}", disposition])
+        cmd.extend(
+            self._get_disposition_options(streams_to_normalize, streams_to_passthrough)
+        )
 
         # other audio options (if any) - only apply to normalized streams
         if self.ffmpeg_normalize.audio_bitrate:
