@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import math
+from contextlib import suppress
 from copy import copy
 import os
 import re
@@ -68,6 +69,14 @@ DISPOSITIONS = (
     "metadata",
     "dependent",
 )
+
+
+def _is_same_file(path: str, other: str) -> bool:
+    """Check if two paths refer to the same file, e.g. via a symlink or hard link."""
+    try:
+        return os.path.samefile(path, other)
+    except OSError:
+        return os.path.realpath(path) == os.path.realpath(other)
 
 
 def _parse_dispositions(line: str) -> list[str]:
@@ -640,7 +649,7 @@ class MediaFile:
         if self.output_file == os.devnull:
             return
 
-        if os.path.realpath(self.input_file) != os.path.realpath(self.output_file):
+        if not _is_same_file(self.input_file, self.output_file):
             try:
                 copyfile(self.input_file, self.output_file)
             except OSError as e:
@@ -1471,8 +1480,10 @@ class MediaFile:
             yield 100
             return
 
-        is_in_place_overwrite = os.path.realpath(self.input_file) == os.path.realpath(
-            self.output_file
+        is_in_place_overwrite = _is_same_file(self.input_file, self.output_file)
+        # an unfinished file must not be left behind, as the next run would skip it
+        unfinished_file = (
+            None if os.path.lexists(self.output_file) else self.output_file
         )
 
         temp_file: Union[str, None] = None
@@ -1493,16 +1504,18 @@ class MediaFile:
                 f"encoding to temporary file {temp_file} first"
             )
             cmd.append(temp_file)
+            unfinished_file = temp_file
         else:
             cmd.append(self.output_file)
 
         cmd_runner = CommandRunner()
         try:
             yield from cmd_runner.run_ffmpeg_command(cmd)
-        except Exception as e:
-            if temp_file and os.path.exists(temp_file):
-                os.remove(temp_file)
-            raise e
+        except BaseException:  # including Ctrl-C
+            if unfinished_file and os.path.isfile(unfinished_file):
+                with suppress(OSError):
+                    os.remove(unfinished_file)
+            raise
         else:
             # for in-place normalization, move the finished temp file over the input
             if temp_file:
