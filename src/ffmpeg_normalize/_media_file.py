@@ -1208,7 +1208,7 @@ class MediaFile:
         output_format = self.ffmpeg_normalize.output_format
         if output_format in PCM_INCOMPATIBLE_FORMATS:
             container = output_format
-        elif self.output_ext.lower() in PCM_INCOMPATIBLE_EXTS:
+        elif not output_format and self.output_ext.lower() in PCM_INCOMPATIBLE_EXTS:
             container = self.output_ext
         else:
             return None

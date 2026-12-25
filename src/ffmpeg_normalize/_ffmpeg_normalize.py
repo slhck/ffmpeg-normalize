@@ -457,7 +457,7 @@ class FFmpegNormalize:
             raise FFmpegNormalizeError(f"file {input_file} does not exist")
 
         ext = os.path.splitext(output_file)[1][1:].lower()
-        if ext in PCM_INCOMPATIBLE_EXTS:
+        if not self.output_format and ext in PCM_INCOMPATIBLE_EXTS:
             if self.audio_codec is not None and "pcm" in self.audio_codec:
                 raise FFmpegNormalizeError(
                     f"Output extension {ext} does not support PCM audio. "

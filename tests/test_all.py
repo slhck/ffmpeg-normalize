@@ -1346,9 +1346,14 @@ class TestFFmpegNormalize:
             ("tta", [], "tta"),
             ("wv", [], "wavpack"),
             ("m4r", ["-ofmt", "ipod"], "aac"),
+            ("bin", ["-ofmt", "adts"], "aac"),
+            # An explicit format overrides the extension, including for PCM.
+            ("m4v", ["-ofmt", "mov"], "pcm_s16le"),
+            ("m4v", ["-ofmt", "mov", "-c:a", "pcm_s16le"], "pcm_s16le"),
+            ("wv", ["-ofmt", "wav"], "pcm_s16le"),
         ],
     )
-    def test_auto_codec_without_pcm_support(self, tmp_path, extension, flags, codec):
+    def test_output_codec_selection(self, tmp_path, extension, flags, codec):
         output = tmp_path / f"out.{extension}"
         _, stderr = ffmpeg_normalize_call(
             ["tests/test.m4a", "-nt", "peak", "-o", str(output), *flags]
