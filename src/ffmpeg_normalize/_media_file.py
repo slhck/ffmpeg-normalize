@@ -266,7 +266,9 @@ class MediaFile:
                 sample_rate = (
                     int(sample_rate_match.group(1)) if sample_rate_match else None
                 )
-                bit_depth_match = re.search(r"([sfu])(\d+)(p|le|be)?", line)
+                # the stream ID (e.g. "[0x1f4]") and the codec name "s302m" can
+                # look like a sample format, too
+                bit_depth_match = re.search(r"(?:pcm_|, )([sfu])(\d+)", line)
                 bit_depth = int(bit_depth_match.group(2)) if bit_depth_match else None
                 is_float = bit_depth_match.group(1) == "f" if bit_depth_match else False
                 self.streams["audio"][stream_id] = AudioStream(

@@ -776,6 +776,33 @@ class TestFFmpegNormalize:
         expected = codec.replace("le", "be")
         assert _get_stream_info(str(output))[0]["codec_name"] == expected
 
+    @pytest.mark.parametrize(
+        ("stream_id", "encoding", "expected"),
+        [
+            ("500", ["-c:a", "mp2"], "pcm_s16le"),
+            (
+                "256",
+                ["-c:a", "s302m", "-strict", "-2", "-sample_fmt", "s32"]
+                + ["-bits_per_raw_sample", "24", "-ar", "48000", "-ac", "2"],
+                "pcm_s32le",
+            ),
+        ],
+        ids=["stream ID 0x1f4", "codec s302m"],
+    )
+    def test_bit_depth_of_mpegts_input(self, tmp_path, stream_id, encoding, expected):
+        """Only the sample format sets the bit depth, not a stream ID or codec name."""
+        track = tmp_path / "track.ts"
+        subprocess.check_call(
+            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=2"]
+            + encoding
+            + ["-streamid", f"0:{stream_id}", str(track)]
+        )
+        output = tmp_path / "out.mkv"
+
+        ffmpeg_normalize_call([str(track), "-o", str(output), "-nt", "peak"])
+
+        assert _get_stream_info(str(output))[0]["codec_name"] == expected
+
     def test_null_device_output_without_force(self):
         stdout, _ = ffmpeg_normalize_call(
             ["tests/test.m4a", "-o", os.devnull, "-ofmt", "null", "-p"]
