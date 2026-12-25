@@ -1,3 +1,28 @@
+## [1.47.0] - 2026-12-25
+
+### 🚀 Features
+
+- Normalize folders with --recursive
+- Apply constant gain with --linear
+- Add audiobook, broadcast, night-mode presets
+- Match audio settings with --match-source
+- Process files in parallel with --jobs
+
+### 🐛 Bug Fixes
+
+- Keep flags on normalized audio tracks
+- Encode short audio clips to FLAC
+- Protect inputs and remove partial outputs
+- Protect skipped files and limit album peaks
+
+### 📚 Documentation
+
+- Explain folder, album and output options
+
+### ⚙️ Miscellaneous Tasks
+
+- Raise the minimum Python version to 3.11
+- Bump version to 1.47.0
 ## [1.46.8] - 2026-12-24
 
 ### 🐛 Bug Fixes
