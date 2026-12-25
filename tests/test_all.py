@@ -1333,6 +1333,29 @@ class TestFFmpegNormalize:
         assert os.path.isfile("normalized/test.opus")
         assert _get_stream_info("normalized/test.opus")[0]["codec_name"] == "opus"
 
+    @pytest.mark.parametrize(
+        ("extension", "flags", "codec"),
+        [
+            ("aac", [], "aac"),
+            ("ac3", [], "ac3"),
+            ("eac3", [], "eac3"),
+            ("f4v", [], "aac"),
+            ("m4b", [], "aac"),
+            ("m4v", [], "aac"),
+            ("mp2", [], "mp2"),
+            ("tta", [], "tta"),
+            ("wv", [], "wavpack"),
+            ("m4r", ["-ofmt", "ipod"], "aac"),
+        ],
+    )
+    def test_auto_codec_without_pcm_support(self, tmp_path, extension, flags, codec):
+        output = tmp_path / f"out.{extension}"
+        _, stderr = ffmpeg_normalize_call(
+            ["tests/test.m4a", "-nt", "peak", "-o", str(output), *flags]
+        )
+        assert output.is_file(), stderr
+        assert [s["codec_name"] for s in _get_stream_info(str(output))] == [codec]
+
     def test_muxer_default_audio_encoder(self):
         # The resolver mirrors ffmpeg's own default codec per container.
         from ffmpeg_normalize._cmd_utils import get_muxer_default_audio_encoder

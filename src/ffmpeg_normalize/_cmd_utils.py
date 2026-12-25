@@ -63,9 +63,25 @@ DUR_REGEX = re.compile(
 # -c:a option or by falling back to ffmpeg's own default for the container, see
 # get_muxer_default_audio_encoder()). PCM_INCOMPATIBLE_FORMATS is matched against
 # the -f/--output-format value, PCM_INCOMPATIBLE_EXTS against the output file
-# extension (which additionally lists m4a).
-PCM_INCOMPATIBLE_FORMATS = {"flac", "mp3", "mp4", "ogg", "oga", "opus", "webm"}
-PCM_INCOMPATIBLE_EXTS = {"flac", "mp3", "mp4", "m4a", "ogg", "oga", "opus", "webm"}
+# extension (which additionally lists those whose muxer has a different name).
+PCM_INCOMPATIBLE_FORMATS = {
+    "ac3",
+    "adts",
+    "eac3",
+    "f4v",
+    "flac",
+    "ipod",
+    "mp2",
+    "mp3",
+    "mp4",
+    "oga",
+    "ogg",
+    "opus",
+    "tta",
+    "webm",
+    "wv",
+}
+PCM_INCOMPATIBLE_EXTS = PCM_INCOMPATIBLE_FORMATS | {"aac", "m4a", "m4b", "m4v"}
 
 # Output extensions whose ffmpeg muxer is registered under a different name.
 # ffmpeg's av_guess_format() resolves these internally; for the "-h muxer="
