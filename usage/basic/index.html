@@ -1213,6 +1213,10 @@
 <div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>input.mp3
 </code></pre></div>
 <p>This will create a file called <code>normalized/input.mkv</code> in the current directory, with EBU R128 normalization (target: -23 LUFS) using PCM audio.</p>
+<p>Add <code>--match-source</code> to keep the MP3 format and write <code>normalized/input.mp3</code>.</p>
+<div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>input.mp3<span class="w"> </span>--match-source
+</code></pre></div>
+<p>For a whole folder, including subfolders, use <a href="../file-input-output/#normalize-a-folder-and-its-subfolders"><code>--recursive</code></a>. Add <code>-j 4</code> to process up to four files at a time.</p>
 <h3 id="customizing-normalization-and-output-format">Customizing normalization and output format</h3>
 <p>You can customize the normalization and output format with various options. For example:</p>
 <div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>input.mp3<span class="w"> </span>-c:a<span class="w"> </span>aac<span class="w"> </span>-b:a<span class="w"> </span>192k
@@ -1228,6 +1232,7 @@
 <li>For containers that can store uncompressed audio (such as WAV, MKV, or MOV), it uses <strong>PCM</strong> audio, matching the input bit depth. This is lossless, but produces large files.</li>
 <li>For containers that cannot store PCM (MP3, MP4/M4A, FLAC, Ogg, Opus, WebM), it uses the <strong>same default codec that ffmpeg itself would pick for that container</strong>, so you do not have to specify one. For example:</li>
 </ul>
+<p>An MP4 file normally gets AAC audio. With <code>--match-source</code>, the program tries to keep each track's original codec, sample rate and approximate bitrate. The program re-encodes the audio, which can reduce quality with formats such as MP3.</p>
 <p>For more info, see <a href="../file-input-output/#how-the-output-audio-codec-is-chosen">How the output audio codec is chosen</a>.</p>
 <h2 id="how-do-i-specify-the-output-file-name-or-extension">How do I specify the output file name or extension?</h2>
 <p>You don't have to specify an output file name (the default is <code>normalized/&lt;input&gt;.mkv</code>), but if you want to override it, you can specify one output file name for each input file with the <code>-o</code> option. In this case, the container format (e.g. <code>.wav</code>) will be inferred from the file name extension that you've given.</p>
@@ -1244,6 +1249,7 @@
 </div>
 <h2 id="what-will-get-normalized">What will get normalized?</h2>
 <p>By default, all streams from the input file will be written to the output file. For example, if your input is a video with two language tracks and a subtitle track, both audio tracks will be normalized independently. Any video and subtitle tracks will be copied over to the output file.</p>
+<p>Players use track flags to identify the default language track, commentary or audio description. Normalized tracks keep these flags when the format supports them. If several audio tracks have no default, the first normally becomes the default. To override a flag, pass <code>-disposition</code> with <code>-e</code>.</p>
 <p>You additionally have several options for controlling which audio streams get normalized. By default, all audio streams are normalized:</p>
 <div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>input.mkv
 </code></pre></div>

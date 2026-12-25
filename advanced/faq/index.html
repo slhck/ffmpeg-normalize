@@ -1343,6 +1343,9 @@
 <p>For example:</p>
 <div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>input.wav<span class="w"> </span>-o<span class="w"> </span>output.m4a<span class="w"> </span>-c:a<span class="w"> </span>aac<span class="w"> </span>-b:a<span class="w"> </span>192k
 </code></pre></div>
+<p>If your input is compressed, use <a href="../../usage/file-input-output/#keep-the-input-format-and-audio-settings"><code>--match-source</code></a> to keep the original format and aim for a similar bitrate.</p>
+<div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>movie.mp4<span class="w"> </span>--match-source
+</code></pre></div>
 <h2 id="what-options-should-i-choose-for-the-ebu-r128-filter-what-is-linear-and-dynamic-mode">What options should I choose for the EBU R128 filter? What is linear and dynamic mode?</h2>
 <p>See <a href="../../usage/normalization-options/">the audio normalization options</a>.</p>
 <h2 id="ffmpeg-cannot-start">ffmpeg cannot start</h2>
@@ -1360,7 +1363,7 @@
 <p>If you decide to run <code>ffmpeg-normalize</code> with the default options, it will encode the audio with PCM audio (the default), and the resulting files will be very large. You can also choose to re-encode the files with MP3 or AAC, but you will inevitably introduce <a href="https://en.wikipedia.org/wiki/Generation_loss">generation loss</a>. Therefore, I do not recommend running this kind of destructive operation on your precious music collection, unless you have a backup of the originals or accept potential quality reduction.</p>
 <p><strong>Note:</strong> When normalizing files (without the <code>--replaygain</code> option), any existing ReplayGain tags from the input file are automatically stripped from the output, as they are no longer accurate after normalization.</p>
 <h2 id="why-are-my-output-files-mkv">Why are my output files MKV?</h2>
-<p>I chose MKV as a default output container since it handles almost every possible combination of audio, video, and subtitle codecs. If you know which audio/video codec you want, and which container is supported, use the output options to specify the encoder and output file name manually.</p>
+<p>I chose MKV as a default output container since it handles almost every possible combination of audio, video, and subtitle codecs. If you know which audio/video codec you want, and which container is supported, use the output options to specify the encoder and output file name manually. Use <code>--match-source</code> to keep each input extension or <code>-ext</code> to choose one extension for all outputs.</p>
 <h2 id="which-audio-codec-is-used-for-my-output">Which audio codec is used for my output?</h2>
 <p>See: <a href="../../usage/file-input-output/#how-the-output-audio-codec-is-chosen">How the output audio codec is chosen</a>.</p>
 <h2 id="i-get-a-could-not-write-header-for-output-file-error">I get a "Could not write header for output file" error</h2>

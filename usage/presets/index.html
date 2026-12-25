@@ -733,6 +733,39 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#audiobook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        audiobook
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#broadcast" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        broadcast
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#night-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        night-mode
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#podcast" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1200,6 +1233,39 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#audiobook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        audiobook
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#broadcast" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        broadcast
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#night-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        night-mode
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#podcast" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1323,7 +1389,27 @@
 <div class="highlight"><pre><span></span><code>%APPDATA%\ffmpeg-normalize\presets\
 </code></pre></div>
 <h2 id="built-in-presets">Built-in Presets</h2>
-<p>ffmpeg-normalize comes with three built-in presets:</p>
+<p>ffmpeg-normalize comes with six built-in presets:</p>
+<h3 id="audiobook"><code>audiobook</code></h3>
+<p>Use <code>audiobook</code> to even out the volume across spoken chapters. This example creates a 192 kb/s MP3 for each chapter.</p>
+<div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>chapters<span class="w"> </span>--recursive<span class="w"> </span>--preset<span class="w"> </span>audiobook<span class="w"> </span>-c:a<span class="w"> </span>libmp3lame<span class="w"> </span>-b:a<span class="w"> </span>192k<span class="w"> </span>-ar<span class="w"> </span><span class="m">44100</span><span class="w"> </span>-ext<span class="w"> </span>mp3
+</code></pre></div>
+<p>The preset targets -18 LUFS with a loudness range of 7 LU and a true peak limit of -3.5 dBTP. The example changes the preset's 48 kHz sample rate to 44.1 kHz. Leave out <code>--batch</code> so each chapter gets its own adjustment.</p>
+<p>If loud peaks trigger a <a href="../normalization-options/#what-options-should-i-choose-for-the-ebu-r128-filter-what-is-linear-and-dynamic-mode">dynamic mode</a> warning, you can leave the peak limit alone. Let ffmpeg vary the volume to keep chapters close to the target. Using <code>--linear</code> preserves the difference between quiet and loud passages but can leave some chapters quieter than others.</p>
+<p>The preset measures mono narration as if it played through both stereo channels. A meter without this dual-mono adjustment can read about 3 LU lower.</p>
+<p>If you plan to submit to ACX, check the finished files for RMS level, peaks, background noise and format. The preset doesn't remove noise or guarantee acceptance.</p>
+<h3 id="broadcast"><code>broadcast</code></h3>
+<p>If your broadcaster asks for -23 LUFS, use <code>broadcast</code>. This example also checks that the finished file is within 0.2 LU of the target.</p>
+<div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>program.wav<span class="w"> </span>--preset<span class="w"> </span>broadcast<span class="w"> </span>-o<span class="w"> </span>broadcast.wav<span class="w"> </span>--verify<span class="w"> </span>--verify-loudness-tolerance<span class="w"> </span><span class="m">0</span>.2
+</code></pre></div>
+<p>The preset uses EBU R128 with a true peak limit of -1 dBTP and a sample rate of 48 kHz. It uses the measured loudness range as the target, within the allowed range of 1 to 50 LU. High peaks can still trigger dynamic mode.</p>
+<p>Check the broadcaster's peak tolerance. <a href="../cli-options/#-verify">Verification</a> allows 0.1 dB above the peak limit by default.</p>
+<h3 id="night-mode"><code>night-mode</code></h3>
+<p>Use <code>night-mode</code> to reduce sudden jumps in volume between quiet dialogue and loud scenes.</p>
+<div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>movie.mkv<span class="w"> </span>--preset<span class="w"> </span>night-mode<span class="w"> </span>--match-source<span class="w"> </span>-o<span class="w"> </span>night.mkv
+</code></pre></div>
+<p>The preset uses one-pass dynamic normalization at 48 kHz. It targets -20 LUFS with a true peak limit of -2 dBTP. The 3 LU range target helps narrow the difference between quiet and loud scenes. The actual range can be wider.</p>
+<p>All channels change together, so dialogue won't get louder relative to music playing at the same time. Keep the original for listening at full volume. You can't combine this preset with <code>--linear</code>.</p>
 <h3 id="podcast"><code>podcast</code></h3>
 <p>Optimized for podcast audio normalization using the <a href="https://www.aes.org/technical/documents/AESTD1004_1_15_10.pdf">AES recommended standard</a>.</p>
 <ul>

@@ -637,6 +637,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#keep-the-relative-loudness-with-ebu-normalization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep the relative loudness with EBU normalization
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#usage-examples" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1076,6 +1087,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#keep-the-relative-loudness-with-ebu-normalization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep the relative loudness with EBU normalization
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#usage-examples" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1156,6 +1178,15 @@
 </ol>
 <p>With <code>--lower-only</code>, the shared gain is capped at 0 dB. This applies to the album as a whole, so quieter tracks are still attenuated when the album needs to be turned down.</p>
 <p>For example, if an album's average RMS is -26 dB, and the target is -20 dB, the program will calculate a +6 dB adjustment and apply it to all tracks equally, rather than normalizing each track to -20 dB individually. This will make relatively louder tracks louder, and vice-versa.</p>
+<h2 id="keep-the-relative-loudness-with-ebu-normalization">Keep the relative loudness with EBU normalization</h2>
+<p>To preserve the volume differences between songs with EBU normalization, use <code>--batch --linear</code>.</p>
+<div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>album<span class="w"> </span>--recursive<span class="w"> </span>--batch<span class="w"> </span>--linear<span class="w"> </span>--match-source
+</code></pre></div>
+<p>This command works on Windows too. It preserves the file extensions and subfolders under <code>normalized</code>.</p>
+<p>All subfolders count as one album. For a library with several albums, run the command once per album and use <code>-of</code> to give each a separate output folder.</p>
+<p>With <code>--batch --linear</code>, the program averages the loudness readings of the selected tracks. Each reading counts equally, regardless of track length. If the average is -26 LUFS and the target is -23 LUFS, the program tries to raise every track by 3 dB. This volume change is called <strong>gain</strong>.</p>
+<p>If one track would exceed the <a href="../normalization-options/">true peak limit</a>, the program reduces the gain for the whole album. Even an interlude too short for a loudness reading can limit the gain. It gets the same adjustment as the other tracks.</p>
+<p>Use <code>-j</code> to <a href="../file-input-output/#process-several-files-at-once">process files in parallel</a>.</p>
 <h2 id="usage-examples">Usage Examples</h2>
 <div class="highlight"><pre><span></span><code><span class="c1"># Recommended: RMS-based album normalization</span>
 <span class="c1"># Shifts entire album to average RMS of -20 dB</span>

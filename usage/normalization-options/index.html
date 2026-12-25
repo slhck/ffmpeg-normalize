@@ -626,6 +626,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#keep-the-difference-between-quiet-and-loud-passages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep the difference between quiet and loud passages
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#when-to-use-peak-versus-rms-normalization" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1132,6 +1143,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#keep-the-difference-between-quiet-and-loud-passages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep the difference between quiet and loud passages
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#when-to-use-peak-versus-rms-normalization" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1260,6 +1282,22 @@
 <div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>input.wav<span class="w"> </span>-nt<span class="w"> </span>peak<span class="w"> </span>-t<span class="w"> </span>-1
 </code></pre></div>
 <p>If instead you want to use dynamic mode, you can use the <code>--dynamic</code> option; this will also speed up the normalization process because only one pass is needed.</p>
+<h2 id="keep-the-difference-between-quiet-and-loud-passages">Keep the difference between quiet and loud passages</h2>
+<p>Use <code>--linear</code> to turn a whole track up or down by the same amount, as you would with a volume knob. This change in volume is called <strong>gain</strong>.</p>
+<div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>input.wav<span class="w"> </span>--linear<span class="w"> </span>-t<span class="w"> </span>-16<span class="w"> </span>-o<span class="w"> </span>output.wav<span class="w"> </span>--print-summary
+</code></pre></div>
+<p>The program measures the overall loudness of the track in LUFS, or loudness units relative to full scale. Higher values mean louder audio. If the track measures -22 LUFS, reaching the target of -16 LUFS takes 6 dB of gain.</p>
+<p>A loud peak can limit that increase. The <strong>true peak</strong> estimates the highest signal level during playback, including peaks between recorded samples. It's measured in decibels relative to full scale (dBTP).</p>
+<p>Suppose the track's true peak is -5 dBTP. Adding 6 dB would put it at +1 dBTP, above the default limit of -2 dBTP. Instead, <code>--linear</code> adds 2.9 dB, leaving 0.1 dB to spare. The warning gives the new target of -19.1 LUFS. That's 3.1 loudness units (LU) below the requested level.</p>
+<ul>
+<li>Use <a href="../album-batch-normalization/"><code>--batch --linear</code></a> to apply the same gain to every song on an album.</li>
+<li>With <code>--lower-only</code>, tracks below the target keep their level unless a peak needs to come down.</li>
+<li><code>--threshold</code> compares the input with the requested target before any reduction. A file that skips normalization can still exceed the peak limit.</li>
+<li>Silence and clips shorter than 0.4 seconds have no measurable EBU loudness. On their own they get no volume adjustment. In a batch with measurable tracks they get the album gain.</li>
+</ul>
+<p>For constant gain throughout, use <code>--linear</code>. The second pass then uses the <code>volume</code> filter, which avoids the switch to 192 kHz that can happen in dynamic mode. The range options, <code>--offset</code> and <code>--auto-lower-loudness-target</code> don't affect this gain. You can't combine <code>--linear</code> and <code>--dynamic</code>.</p>
+<p>With <code>--linear</code>, the summary estimates loudness and peak from the input measurements and gain. Verification measures the encoded audio separately. If the peak limit reduced the gain, verification uses the lower target.</p>
+<p>With <code>--linear</code>, <code>ebu_pass2</code> is <code>null</code> because the second pass uses <code>volume</code>.</p>
 <h2 id="when-to-use-peak-versus-rms-normalization">When to use peak versus RMS normalization</h2>
 <p>R128 normalization may not always be the best choice for every situation due to the complex settings, so peak/RMS are valid alternatives.</p>
 <p>Peak normalization simply looks at the loudest single point in your audio and scales everything so that this peak hits your target level (usually 0 dB). It doesn't account for the perceived loudness of the audio though. You might end up with audio that technically peaks at the right level but sounds much quieter than you'd expect because there was one short peak that you normalized to, but the majority of the file was more quiet. This approach is useful when you have technical requirements to prevent clipping or when working with audio that needs strict headroom for downstream processing.</p>

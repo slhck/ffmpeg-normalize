@@ -570,6 +570,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#normalize-a-folder-and-its-subfolders" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Normalize a folder and its subfolders
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#process-several-files-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Process several files at once
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#normalize-multiple-files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -585,6 +607,17 @@
     <span class="md-ellipsis">
       
         Where the output is written
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resume-an-interrupted-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resume an interrupted run
       
     </span>
   </a>
@@ -626,6 +659,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#whole-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Whole folder
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#powershell-recommended" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -660,6 +704,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keep-the-input-format-and-audio-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep the input format and audio settings
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1137,6 +1192,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#normalize-a-folder-and-its-subfolders" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Normalize a folder and its subfolders
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#process-several-files-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Process several files at once
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#normalize-multiple-files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1152,6 +1229,17 @@
     <span class="md-ellipsis">
       
         Where the output is written
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#resume-an-interrupted-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resume an interrupted run
       
     </span>
   </a>
@@ -1193,6 +1281,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#whole-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Whole folder
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#powershell-recommended" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1227,6 +1326,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keep-the-input-format-and-audio-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep the input format and audio settings
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1285,6 +1395,27 @@
 
 <h1 id="file-inputoutput">File Input/Output</h1>
 <p>Here are some examples of how to specify input and output files when using <code>ffmpeg-normalize</code>.</p>
+<h2 id="normalize-a-folder-and-its-subfolders">Normalize a folder and its subfolders</h2>
+<p>Use <code>--recursive</code> to normalize an entire music library in one command.</p>
+<div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>Music<span class="w"> </span>--recursive<span class="w"> </span>--match-source<span class="w"> </span>-of<span class="w"> </span>out
+</code></pre></div>
+<p>With <code>--match-source</code>, <code>Music/Album/song.mp3</code> becomes <code>out/Album/song.mp3</code> and <code>Music/Album/song.flac</code> becomes <code>out/Album/song.flac</code>. If the file names are unique without their extensions, you can convert all tracks to FLAC by replacing <code>--match-source</code> with <code>-ext flac</code>.</p>
+<p>Use <code>-of</code> to choose the destination (default <code>normalized</code>). You can't use <code>-o</code> with a folder. You can also put folder and file paths in a text file, one per line, and pass it with <code>--input-list</code> and <code>--recursive</code>.</p>
+<p><strong>To keep the originals, write to a separate folder.</strong> If the only input is the output folder itself, <code>--match-source -f</code> can replace the originals.</p>
+<p>The search uses file extensions. It skips hidden files and folders, the output subfolder, links to folders and Windows junctions. It includes links to files. If the search misses a file with an unusual extension, pass its path directly.</p>
+<p>The program warns you and skips files that fail the initial checks, such as a video without audio. Naming such a file directly on the command line or in an input list stops the run before normalization starts.</p>
+<p>Without <code>--match-source</code>, both songs in the example would become <code>out/Album/song.mkv</code>. If two outputs would share a path, the program stops before writing either one, even with <code>-f</code>. To resolve a conflict, process the inputs separately and give each a different output folder with <code>-of</code>. An output can't replace another input, even one that failed the initial checks.</p>
+<ul>
+<li><a href="../album-batch-normalization/"><code>--batch</code></a> treats all folders as one album. Run once per album to keep them separate.</li>
+<li><strong><code>--replaygain</code> changes the original files</strong> throughout the folder tree. It writes tags to supported files and skips other formats.</li>
+</ul>
+<h2 id="process-several-files-at-once">Process several files at once</h2>
+<p>By default, the program processes one file at a time. Use <code>-j 4</code> to process up to four at once.</p>
+<div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>Music<span class="w"> </span>--recursive<span class="w"> </span>--match-source<span class="w"> </span>-j<span class="w"> </span><span class="m">4</span><span class="w"> </span>-of<span class="w"> </span>copies
+</code></pre></div>
+<p>Start with two or four jobs for audio files or when copying the video stream. Try adding jobs up to the number of CPU cores. A slow disk or network drive can limit the speed. If you re-encode video, start with one or two jobs because each encoder may already use several cores.</p>
+<p>With progress enabled, you see overall progress and a bar for each active encoding job. File paths in the messages help you identify each job. If encoding one file fails, the others continue.</p>
+<p>With <code>--batch</code>, analysis finishes before encoding begins. The same job limit applies to both stages.</p>
 <h2 id="normalize-multiple-files">Normalize multiple files</h2>
 <p>Normalize two WAV files and write them to the specified output files with uncompressed PCM WAV as audio codec:</p>
 <div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>file1.wav<span class="w"> </span>file2.wav<span class="w"> </span>-o<span class="w"> </span>file1-normalized.wav<span class="w"> </span>file2-normalized.wav
@@ -1296,6 +1427,10 @@
 <h2 id="where-the-output-is-written">Where the output is written</h2>
 <p>By default, <code>ffmpeg-normalize</code> writes the normalized file directly to its final destination, just like <code>ffmpeg</code> itself does. Versions prior to v1.38.0 used a temporary directory.</p>
 <p>Note: if the second pass is interrupted, the destination may be left with a partial or overwritten file.</p>
+<h2 id="resume-an-interrupted-run">Resume an interrupted run</h2>
+<p>Press Ctrl-C to stop all running jobs. If you interrupt a run or encoding fails, the program tries to remove unfinished files it just created. Repeat the command without <code>-f</code> to skip existing files and process the rest.</p>
+<p><strong>Check any files you were overwriting with <code>-f</code>.</strong> The program normally writes directly to the destination. If that file already existed, an interruption can leave it incomplete.</p>
+<p>With <code>--batch</code>, existing outputs stop the run. Choose an empty output folder or use <code>-f</code> to overwrite them all. Files that fail <code>--verify</code> stay on disk for inspection.</p>
 <h2 id="overwrite-the-input-file">Overwrite the input file</h2>
 <p>You can (if you really need to!) also overwrite your input file. Warning, this will destroy data:</p>
 <div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>input.mp4<span class="w"> </span>-o<span class="w"> </span>input.mp4<span class="w"> </span>-f
@@ -1307,6 +1442,8 @@
 </code></pre></div>
 <h2 id="use-windows-for-multiple-files">Use Windows for multiple files</h2>
 <p>Windows does not expand wildcards like <code>*.mkv</code> automatically. There are several ways to handle multiple files:</p>
+<h3 id="whole-folder">Whole folder</h3>
+<p>On Windows, use <code>--recursive</code> to process a whole folder without relying on wildcard expansion.</p>
 <h3 id="powershell-recommended">PowerShell (recommended)</h3>
 <p>Pass all matched files as arguments in a single command:</p>
 <div class="highlight"><pre><span></span><code><span class="n">ffmpeg-normalize</span> <span class="p">(</span><span class="nb">Get-ChildItem</span> <span class="p">*.</span><span class="n">mkv</span><span class="p">).</span><span class="n">FullName</span> <span class="n">-c</span><span class="p">:</span><span class="n">a</span> <span class="n">aac</span> <span class="n">-b</span><span class="p">:</span><span class="n">a</span> <span class="n">192k</span>
@@ -1325,8 +1462,27 @@ ffmpeg-normalize --input-list filelist.txt -c:a aac -b:a 192k
 <p class="admonition-title">Warning</p>
 <p>CMD loops run <code>ffmpeg-normalize</code> once per file. This means <code>--batch</code> mode will <strong>not</strong> work, because each invocation only sees a single file. Use one of the methods above if you need batch normalization.</p>
 </div>
+<h2 id="keep-the-input-format-and-audio-settings">Keep the input format and audio settings</h2>
+<p>Use <code>--match-source</code> to keep an MP4 video with AAC audio in the same format.</p>
+<div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>movie.mp4<span class="w"> </span>--match-source
+</code></pre></div>
+<p>The program copies the video to <code>normalized/movie.mp4</code> and re-encodes each normalized audio track. It tries to use the original codec and sample rate and to stay close to the original bitrate. This helps keep compressed files close to their original size. Re-encoding lossy audio such as AAC or MP3 can reduce quality.</p>
+<p>To change just the bitrate, set <code>-b:a</code>. This example requests 192 kb/s for each AAC track.</p>
+<div class="highlight"><pre><span></span><code>ffmpeg-normalize<span class="w"> </span>movie.mp4<span class="w"> </span>--match-source<span class="w"> </span>-b:a<span class="w"> </span>192k<span class="w"> </span>-o<span class="w"> </span>louder.mp4
+</code></pre></div>
+<p>Options you set on the command line or in a preset take precedence. Use <code>-c:a</code> to choose the encoder and <code>-ar</code> for the sample rate. Setting only <code>-c:a</code> still lets the program estimate the bitrate for lossy input. If you change the channel count with <code>-ac</code>, the estimated bitrate scales with it.</p>
+<p>Use <code>-ext</code> or <code>-o</code> to change the extension. <code>-ofmt</code> sets the format without renaming the file.</p>
+<p>The program tests the encoder on a few frames, even in a dry run. If it needs to measure the bitrate, it reads the file again without decoding it. Use <code>-v</code> to see which encoder it chose.</p>
+<ul>
+<li>If ffmpeg can't use the original codec in the output format, the program tries alternatives and warns about changes. For DTS or E-AC-3, it tries AC-3 before AAC. If no encoder works, try another format with <code>-ext mkv</code> or change the file name you gave with <code>-o</code>.</li>
+<li>For lossless input, the program tries to preserve the bit depth and use a lossless codec. A format like MP3 requires lossy encoding.</li>
+<li>For MP3 with a variable bitrate, the program normally chooses a constant bitrate close to the original average.</li>
+<li>If you get a warning about HE-AAC becoming AAC-LC, consider raising the bitrate with <code>-b:a</code> to reduce quality loss.</li>
+<li>File size can still change. Vorbis in MKV or WebM can end up smaller, and TrueHD converted to FLAC can get larger.</li>
+<li>The program drops cover art stored as a video stream when writing <code>.mka</code> files, even with <code>--match-source</code>.</li>
+</ul>
 <h2 id="how-the-output-audio-codec-is-chosen">How the output audio codec is chosen</h2>
-<p>When you do not pass <code>-c:a</code>/<code>--audio-codec</code>, <code>ffmpeg-normalize</code> picks the audio codec for you, based on the output container:</p>
+<p>When you do not pass <code>-c:a</code>/<code>--audio-codec</code> or <code>--match-source</code>, <code>ffmpeg-normalize</code> picks the audio codec for you, based on the output container:</p>
 <ul>
 <li>For containers that can store uncompressed audio (such as WAV, MKV, or MOV), it uses <strong>PCM</strong> audio, matching the input bit depth. This is lossless, but produces large files.</li>
 <li>

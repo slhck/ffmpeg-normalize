@@ -797,6 +797,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#normalize-several-files-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Normalize several files at once
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#custom-environment-variables" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1043,6 +1054,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#normalize-several-files-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Normalize several files at once
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#custom-environment-variables" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1098,6 +1120,24 @@
 <h1 id="api">API</h1>
 <p>This program has a simple API that can be used to integrate it into other Python programs.</p>
 <p>The API docs are <a href="https://htmlpreview.github.io/?https://github.com/slhck/ffmpeg-normalize/blob/master/docs-api/ffmpeg_normalize.html">available here</a>.</p>
+<h2 id="normalize-several-files-at-once">Normalize several files at once</h2>
+<p>This example normalizes two files in parallel. Each track gets its own volume adjustment, which stays the same throughout the track.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">ffmpeg_normalize</span><span class="w"> </span><span class="kn">import</span> <span class="n">FFmpegNormalize</span>
+
+<span class="n">normalizer</span> <span class="o">=</span> <span class="n">FFmpegNormalize</span><span class="p">(</span><span class="n">jobs</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">linear</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">match_source</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">normalizer</span><span class="o">.</span><span class="n">add_media_file</span><span class="p">(</span><span class="s2">"input.mp3"</span><span class="p">,</span> <span class="s2">"normalized.mp3"</span><span class="p">)</span>
+<span class="n">normalizer</span><span class="o">.</span><span class="n">add_media_file</span><span class="p">(</span><span class="s2">"input.flac"</span><span class="p">,</span> <span class="s2">"normalized.flac"</span><span class="p">)</span>
+<span class="n">normalizer</span><span class="o">.</span><span class="n">run_normalization</span><span class="p">()</span>
+
+<span class="k">for</span> <span class="n">file</span> <span class="ow">in</span> <span class="n">normalizer</span><span class="o">.</span><span class="n">media_files</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">file</span><span class="o">.</span><span class="n">input_file</span><span class="p">,</span> <span class="n">file</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">file</span><span class="o">.</span><span class="n">error</span><span class="p">)</span>
+</code></pre></div>
+<ul>
+<li><code>jobs</code> defaults to 1 and must be a positive integer. With <code>batch=True</code>, this limit applies to both analysis and encoding.</li>
+<li><code>linear=True</code> applies constant gain to each track. It lowers the EBU target if needed to stay below <code>true_peak</code>. Add <code>batch=True</code> to apply the same gain across files. You can't also set <code>dynamic=True</code>.</li>
+<li><code>match_source=True</code> tries to keep each track's codec, sample rate and approximate bitrate. Explicit <code>audio_codec</code>, <code>sample_rate</code> and <code>audio_bitrate</code> values take precedence.</li>
+</ul>
+<p>Pass both paths to <code>add_media_file()</code>, including the output extension. Only the CLI searches folders with <code>--recursive</code> and generates output names.</p>
 <h2 id="custom-environment-variables">Custom Environment Variables</h2>
 <p>If you need to pass custom environment variables to ffmpeg (e.g., for setting <code>LD_LIBRARY_PATH</code> or other runtime configuration), use the <code>ffmpeg_env</code> context manager:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
@@ -1127,7 +1167,8 @@
 
 <span class="nb">print</span><span class="p">(</span><span class="n">normalizer</span><span class="o">.</span><span class="n">format_summary</span><span class="p">())</span>
 </code></pre></div>
-<p>Values that are not available (for example, EBU output values in a dry run) are <code>None</code>. Pass <code>print_summary=True</code> to print the table to stderr at the end of <code>run_normalization()</code>.</p>
+<p>With <code>linear=True</code>, RMS or peak normalization, the summary estimates output levels from the input measurements and gain, even in a dry run.</p>
+<p>Values that are not available (for example, EBU output values in a dry run without <code>linear=True</code>) are <code>None</code>. Pass <code>print_summary=True</code> to print the table to stderr at the end of <code>run_normalization()</code>.</p>
 <h2 id="encoded-output-verification">Encoded-output Verification</h2>
 <p>Pass <code>verify=True</code> to decode the encoded output and check the effective level and peak ceiling. Set <code>verify_loudness_tolerance</code> (default 0.5 dB/LU) and <code>verify_peak_tolerance</code> (default 0.1 dB) to adjust the checks.</p>
 <div class="highlight"><pre><span></span><code><span class="n">normalizer</span> <span class="o">=</span> <span class="n">FFmpegNormalize</span><span class="p">(</span>
