@@ -1,3 +1,16 @@
+## [1.47.1] - 2026-12-25
+
+### 🐛 Bug Fixes
+
+- *(audio)* Ignore MPEG-TS IDs in bit depth detection (#341)
+
+### 📚 Documentation
+
+- *(credits)* Add tm-droid for code and tests
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.47.1
 ## [1.47.0] - 2026-12-25
 
 ### 🚀 Features
