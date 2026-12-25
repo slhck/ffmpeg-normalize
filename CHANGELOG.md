@@ -1,3 +1,13 @@
+## [1.47.2] - 2026-12-25
+
+### 🐛 Bug Fixes
+
+- Pick a working default codec for .m4b, .m4v and .aac output
+- *(audio)* Honor explicit output formats over extensions
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.47.2
 ## [1.47.1] - 2026-12-25
 
 ### 🐛 Bug Fixes
