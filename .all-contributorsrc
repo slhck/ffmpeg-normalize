@@ -253,6 +253,16 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "tm-droid",
+      "name": "Tanush",
+      "avatar_url": "https://avatars.githubusercontent.com/u/155957055?v=4",
+      "profile": "https://github.com/tm-droid",
+      "contributions": [
+        "code",
+        "test"
+      ]
     }
   ],
   "contributorsPerLine": 7,

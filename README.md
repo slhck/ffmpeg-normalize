@@ -9,7 +9,7 @@
 ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/slhck/ffmpeg-normalize/python-package.yml)
 
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
-[![All Contributors](https://img.shields.io/badge/all_contributors-27-orange.svg?style=flat-square)](#contributors-)
+[![All Contributors](https://img.shields.io/badge/all_contributors-28-orange.svg?style=flat-square)](#contributors-)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
 
 A utility for batch-normalizing audio using ffmpeg.
@@ -178,6 +178,7 @@ The only reason this project exists in its current form is because [@benjaoming]
       <td align="center" valign="top" width="14.28%"><a href="https://jayhemnani.in/"><img src="https://avatars.githubusercontent.com/u/193022578?v=4&size=100" width="100px" height="100px" alt="Jay Hemnani"/><br /><sub><b>Jay Hemnani</b></sub></a><br /><a href="https://github.com/slhck/ffmpeg-normalize/commits?author=jayhemnani9910" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://julianjeonresume.netlify.app"><img src="https://avatars.githubusercontent.com/u/29724960?v=4&size=100" width="100px" height="100px" alt="Hyungjoo Jeon"/><br /><sub><b>Hyungjoo Jeon</b></sub></a><br /><a href="https://github.com/slhck/ffmpeg-normalize/commits?author=Alpenj" title="Code">💻</a> <a href="https://github.com/slhck/ffmpeg-normalize/commits?author=Alpenj" title="Tests">⚠️</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/Chorispora"><img src="https://avatars.githubusercontent.com/u/183591687?v=4&size=100" width="100px" height="100px" alt="Chorispora"/><br /><sub><b>Chorispora</b></sub></a><br /><a href="https://github.com/slhck/ffmpeg-normalize/commits?author=Chorispora" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/tm-droid"><img src="https://avatars.githubusercontent.com/u/155957055?v=4&size=100" width="100px" height="100px" alt="Tanush"/><br /><sub><b>Tanush</b></sub></a><br /><a href="https://github.com/slhck/ffmpeg-normalize/commits?author=tm-droid" title="Code">💻</a> <a href="https://github.com/slhck/ffmpeg-normalize/commits?author=tm-droid" title="Tests">⚠️</a></td>
     </tr>
   </tbody>
   <tfoot>
