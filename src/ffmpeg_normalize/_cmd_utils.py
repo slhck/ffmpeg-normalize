@@ -83,6 +83,7 @@ PCM_INCOMPATIBLE_FORMATS = {
     "wv",
 }
 _MPEGTS_EXTS = {"m2t", "m2ts", "mts", "ts"}
+MPEGTS_CONTAINERS = _MPEGTS_EXTS | {"mpegts"}
 PCM_INCOMPATIBLE_EXTS = (
     PCM_INCOMPATIBLE_FORMATS | {"aac", "m4a", "m4b", "m4v"} | _MPEGTS_EXTS
 )
@@ -105,8 +106,8 @@ def supports_pcm_codec(container: str, codec: str) -> bool:
     """
     Return whether a container can store the given PCM codec.
 
-    MPEG-TS can only store Blu-ray PCM. ffmpeg writes any other PCM codec as
-    private data, which cannot be read back as audio.
+    MPEG-TS only supports Blu-ray PCM in M2TS mode. The mode depends on
+    the output filename and is checked when adding each file.
 
     Args:
         container: Output file extension or ffmpeg format name without a leading
@@ -116,7 +117,7 @@ def supports_pcm_codec(container: str, codec: str) -> bool:
     Returns:
         bool: True if the container can store the codec, False otherwise
     """
-    if container == "mpegts" or container in _MPEGTS_EXTS:
+    if container in MPEGTS_CONTAINERS:
         return codec == "pcm_bluray"
     return container not in PCM_INCOMPATIBLE_EXTS
 
