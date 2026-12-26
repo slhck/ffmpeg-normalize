@@ -15,6 +15,7 @@ from ._cmd_utils import (
     CommandRunner,
     _resolve_encoder_for_codec,
     get_muxer_default_audio_encoder,
+    supports_pcm_codec,
 )
 from ._errors import FFmpegNormalizeError
 from ._jobs import add_file_name
@@ -445,7 +446,7 @@ def _get_candidates(
     takes_pcm = container not in PCM_INCOMPATIBLE_FORMATS | PCM_INCOMPATIBLE_EXTS
     is_pcm = info.codec.startswith("pcm_")
     candidates = []
-    if not is_pcm or same_container or takes_pcm:
+    if not is_pcm or same_container or supports_pcm_codec(container, info.codec):
         candidates.append(source_encoder)
     if container in _WMA_CONTAINERS:
         candidates.append("wmav2")

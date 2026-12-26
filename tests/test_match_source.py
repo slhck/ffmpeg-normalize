@@ -286,6 +286,15 @@ def test_codec_suits_output_file(
     assert _codecs(output) == [codec]
 
 
+def test_bluray_pcm_stays_lossless(tmp_path: Path) -> None:
+    """MPEG-TS stores no PCM but Blu-ray PCM, so keep it in another .m2ts file."""
+    source = _make(tmp_path / "in.m2ts", "-c:a", "pcm_bluray", duration=3)
+    source = source.rename(tmp_path / "in.mts")
+    output = tmp_path / "out.m2ts"
+    _run(source, "--match-source", "-o", output)
+    assert _codecs(output) == ["pcm_bluray"]
+
+
 def test_surround_to_mp3_warns_about_downmix(tmp_path: Path) -> None:
     source = _make(tmp_path / "in.mkv", "-af", SURROUND, "-c:a", "ac3", "-b:a", "448k")
     output = tmp_path / "out.mp3"

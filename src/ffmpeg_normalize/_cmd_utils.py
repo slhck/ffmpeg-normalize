@@ -74,6 +74,7 @@ PCM_INCOMPATIBLE_FORMATS = {
     "mp2",
     "mp3",
     "mp4",
+    "mpegts",
     "oga",
     "ogg",
     "opus",
@@ -81,7 +82,10 @@ PCM_INCOMPATIBLE_FORMATS = {
     "webm",
     "wv",
 }
-PCM_INCOMPATIBLE_EXTS = PCM_INCOMPATIBLE_FORMATS | {"aac", "m4a", "m4b", "m4v"}
+_MPEGTS_EXTS = {"m2t", "m2ts", "mts", "ts"}
+PCM_INCOMPATIBLE_EXTS = (
+    PCM_INCOMPATIBLE_FORMATS | {"aac", "m4a", "m4b", "m4v"} | _MPEGTS_EXTS
+)
 
 # Output extensions whose ffmpeg muxer is registered under a different name.
 # ffmpeg's av_guess_format() resolves these internally; for the "-h muxer="
@@ -93,7 +97,28 @@ _MUXER_NAME_FOR_EXT = {
     "aac": "adts",
     "mka": "matroska",
     "mkv": "matroska",
+    **dict.fromkeys(_MPEGTS_EXTS, "mpegts"),
 }
+
+
+def supports_pcm_codec(container: str, codec: str) -> bool:
+    """
+    Return whether a container can store the given PCM codec.
+
+    MPEG-TS can only store Blu-ray PCM. ffmpeg writes any other PCM codec as
+    private data, which cannot be read back as audio.
+
+    Args:
+        container: Output file extension or ffmpeg format name without a leading
+            dot (e.g. "wav", "m2ts", "mpegts").
+        codec: The PCM codec (e.g. "pcm_s16le").
+
+    Returns:
+        bool: True if the container can store the codec, False otherwise
+    """
+    if container == "mpegts" or container in _MPEGTS_EXTS:
+        return codec == "pcm_bluray"
+    return container not in PCM_INCOMPATIBLE_EXTS
 
 
 _INFO_LINE_PREFIXES = (
