@@ -1495,6 +1495,7 @@ ffmpeg-normalize --input-list filelist.txt -c:a aac -b:a 192k
 </ul>
 </li>
 </ul>
+<p>MPEG-TS output (<code>.ts</code>, <code>.m2t</code>, <code>.mts</code>, <code>.m2ts</code>) normally uses MP2, which downmixes surround audio to stereo. To keep 5.1 channels, use <code>-c:a ac3</code> or <code>--match-source</code>. For Blu-ray PCM, use <code>-c:a pcm_bluray</code> with a <code>.m2ts</code> output file.</p>
 <p>The exact codec is read from your ffmpeg build at runtime rather than hardcoded, so it always matches what plain ffmpeg would do. This means it can differ between builds: for example, on some builds <code>.ogg</code> defaults to FLAC rather than Vorbis. To see what your ffmpeg would choose for a given container, run e.g. <code>ffmpeg -h muxer=flac</code> and look at the "Default audio codec" line.</p>
 <p>You can always override this by setting <code>-c:a</code> explicitly, for example <code>-c:a libvorbis</code> to force an Ogg Vorbis file. Note that re-encoding to a lossy codec (MP3, AAC, Opus, …) introduces <a href="https://en.wikipedia.org/wiki/Generation_loss">generation loss</a>; to keep your audio lossless, use a PCM-capable container (WAV, MKV) or a lossless codec such as FLAC.</p>
 <h2 id="create-an-mp3-file-as-output">Create an MP3 file as output</h2>
