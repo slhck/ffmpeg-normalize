@@ -1650,6 +1650,50 @@ class TestFFmpegNormalize:
         # R128 gain is defined relative to -23 LUFS
         assert gains[0] == gains[1]
 
+    def test_replaygain_opus_in_ogg(self, tmp_path):
+        from mutagen.oggopus import OggOpus
+
+        # the same file must get the same tag, whatever its extension
+        gains = []
+        for name in ("track.ogg", "track.opus"):
+            track = tmp_path / name
+            shutil.copy("tests/test.opus", track)
+            OggOpus(str(track)).delete()
+            ffmpeg_normalize_call([str(track), "--replaygain"])
+            opus = OggOpus(str(track))
+            assert "REPLAYGAIN_TRACK_GAIN" not in opus
+            gains.append(opus["R128_TRACK_GAIN"])
+
+        assert gains[0] == gains[1]
+
+    def test_replaygain_flac_in_ogg(self, tmp_path):
+        from mutagen.oggflac import OggFLAC
+
+        track = tmp_path / "track.ogg"
+        subprocess.check_call(
+            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=3"]
+            + ["-c:a", "flac", track]
+        )
+
+        ffmpeg_normalize_call([str(track), "--replaygain"])
+
+        flac = OggFLAC(str(track))
+        assert "REPLAYGAIN_TRACK_GAIN" in flac
+        assert "REPLAYGAIN_TRACK_PEAK" in flac
+
+    def test_replaygain_ogg_without_known_codec(self, tmp_path):
+        track = tmp_path / "track.ogg"
+        subprocess.check_call(
+            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=3"]
+            + ["-f", "wav", track]
+        )
+        original = track.read_bytes()
+
+        _, stderr = ffmpeg_normalize_call([str(track), "--replaygain"])
+
+        assert "No Vorbis, Opus or FLAC stream found" in stderr
+        assert track.read_bytes() == original
+
     def test_audio_streams_single(self):
         """Test normalizing only a single audio stream"""
         ffmpeg_normalize_call(["tests/test.mp4", "-as", "1", "-nt", "ebu"])
@@ -2539,6 +2583,31 @@ class TestFileValidation:
                 temp_input.unlink()
             if temp_output.exists():
                 temp_output.unlink()
+
+    @pytest.mark.parametrize("codec", ["libopus", "flac"])
+    def test_replaygain_tags_stripped_other_codecs_in_ogg(self, tmp_path, codec):
+        """Test that tags are stripped from .ogg files that don't hold Vorbis."""
+        from mutagen.oggflac import OggFLAC
+        from mutagen.oggopus import OggOpus
+
+        if not _has_encoder(codec):
+            pytest.skip(f"{codec} encoder not available")
+
+        track = tmp_path / "tagged.ogg"
+        output = tmp_path / "normalized.ogg"
+        shutil.copy("tests/test.opus", track)
+        opus = OggOpus(str(track))
+        opus["TITLE"] = ["Keep me"]
+        opus["R128_TRACK_GAIN"] = ["-1280"]
+        opus["REPLAYGAIN_TRACK_GAIN"] = ["-10.00 dB"]
+        opus.save()
+
+        ffmpeg_normalize_call([str(track), "-o", str(output), "-c:a", codec])
+
+        tags = (OggOpus if codec == "libopus" else OggFLAC)(str(output))
+        assert "R128_TRACK_GAIN" not in tags
+        assert "REPLAYGAIN_TRACK_GAIN" not in tags
+        assert tags["TITLE"] == ["Keep me"]
 
 
 def test_ffmpeg_env():

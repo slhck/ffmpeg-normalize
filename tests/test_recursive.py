@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -378,10 +379,8 @@ def test_replaygain_continues_after_failed_file(tmp_path):
     flac = make_audio(tmp_path / "x.flac")
     failing = tmp_path / "in" / "a.ogg"
     failing.parent.mkdir()
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(flac), "-c", "copy", str(failing)],
-        check=True,
-    )
+    # ffmpeg can read it, but it isn't an Ogg file, so writing the tags fails
+    shutil.copy(flac, failing)
     original = failing.read_bytes()
     source = make_audio(tmp_path / "in" / "b.mp3")
     result = run("in", "--recursive", "--replaygain", cwd=tmp_path)

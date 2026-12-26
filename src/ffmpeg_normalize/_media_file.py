@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, Iterable, Iterator, Literal, TypedDict, Union
 from mutagen.id3 import ID3, TXXX
 from mutagen.mp3 import MP3
 from mutagen.mp4 import MP4
+from mutagen.ogg import error as OggError
+from mutagen.oggflac import OggFLAC
 from mutagen.oggopus import OggOpus
 from mutagen.oggvorbis import OggVorbis
 
@@ -77,6 +79,26 @@ def _is_same_file(path: str, other: str) -> bool:
         return os.path.samefile(path, other)
     except OSError:
         return os.path.realpath(path) == os.path.realpath(other)
+
+
+def _open_ogg(path: str) -> OggFLAC | OggOpus | OggVorbis:
+    """
+    Open an Ogg file to edit its tags. A file called .ogg can hold Vorbis, Opus
+    or FLAC, so try each of them.
+
+    Args:
+        path (str): Path to the file
+
+    Returns:
+        OggFLAC | OggOpus | OggVorbis: The opened file
+
+    Raises:
+        FFmpegNormalizeError: If the file has no stream in one of these codecs
+    """
+    for kind in (OggVorbis, OggOpus, OggFLAC):
+        with suppress(OggError):
+            return kind(path)
+    raise FFmpegNormalizeError(f"No Vorbis, Opus or FLAC stream found in {path}")
 
 
 def _parse_dispositions(line: str) -> list[str]:
@@ -847,18 +869,17 @@ class MediaFile:
                 f"{track_peak:.6f}".encode()
             ]
             mp4.save()
-        elif input_file_ext == ".ogg":
-            ogg = OggVorbis(self.input_file)
-            ogg["REPLAYGAIN_TRACK_GAIN"] = [f"{track_gain:.2f} dB"]
-            ogg["REPLAYGAIN_TRACK_PEAK"] = [f"{track_peak:.6f}"]
+        elif input_file_ext in [".ogg", ".opus"]:
+            ogg = _open_ogg(self.input_file)
+            if isinstance(ogg, OggOpus):
+                # See https://datatracker.ietf.org/doc/html/rfc7845#section-5.2.1:
+                # the gain is relative to -23 LUFS, whatever the target level
+                r128_gain = track_gain - (self.ffmpeg_normalize.target_level + 23)
+                ogg["R128_TRACK_GAIN"] = [str(round(256 * r128_gain))]
+            else:
+                ogg["REPLAYGAIN_TRACK_GAIN"] = [f"{track_gain:.2f} dB"]
+                ogg["REPLAYGAIN_TRACK_PEAK"] = [f"{track_peak:.6f}"]
             ogg.save()
-        elif input_file_ext == ".opus":
-            opus = OggOpus(self.input_file)
-            # See https://datatracker.ietf.org/doc/html/rfc7845#section-5.2.1:
-            # the gain is relative to -23 LUFS, whatever the target level
-            r128_gain = track_gain - (self.ffmpeg_normalize.target_level + 23)
-            opus["R128_TRACK_GAIN"] = [str(round(256 * r128_gain))]
-            opus.save()
         else:
             _logger.error(
                 f"Unsupported input file extension: {input_file_ext} for writing replaygain tags. "
@@ -927,12 +948,15 @@ class MediaFile:
                 _logger.warning(
                     f"Could not strip ReplayGain tags from {output_file}: {e}"
                 )
-        elif output_file_ext == ".ogg":
+        elif output_file_ext in [".ogg", ".opus"]:
             try:
-                ogg = OggVorbis(output_file)
-                # Remove REPLAYGAIN_* tags (case-insensitive)
+                ogg = _open_ogg(output_file)
+                # Remove REPLAYGAIN_* and R128_* tags (Opus uses the latter),
+                # case-insensitive
                 tags_to_remove = [
-                    key for key in ogg.keys() if key.upper().startswith("REPLAYGAIN_")
+                    key
+                    for key in ogg.keys()
+                    if key.upper().startswith(("REPLAYGAIN_", "R128_"))
                 ]
                 for tag in tags_to_remove:
                     del ogg[tag]
@@ -940,24 +964,6 @@ class MediaFile:
                     ogg.save()
                     _logger.debug(
                         f"Stripped {len(tags_to_remove)} ReplayGain tag(s) from {output_file}"
-                    )
-            except Exception as e:
-                _logger.warning(
-                    f"Could not strip ReplayGain tags from {output_file}: {e}"
-                )
-        elif output_file_ext == ".opus":
-            try:
-                opus = OggOpus(output_file)
-                # Remove R128_* tags (Opus uses R128 instead of REPLAYGAIN, case-insensitive)
-                tags_to_remove = [
-                    key for key in opus.keys() if key.upper().startswith("R128_")
-                ]
-                for tag in tags_to_remove:
-                    del opus[tag]
-                if tags_to_remove:
-                    opus.save()
-                    _logger.debug(
-                        f"Stripped {len(tags_to_remove)} R128 tag(s) from {output_file}"
                     )
             except Exception as e:
                 _logger.warning(
