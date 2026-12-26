@@ -1,3 +1,12 @@
+## [1.47.3] - 2026-12-26
+
+### 🐛 Bug Fixes
+
+- *(deps)* Require ffmpeg-progress-yield 1.1.5
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.47.3
 ## [1.47.2] - 2026-12-25
 
 ### 🐛 Bug Fixes
