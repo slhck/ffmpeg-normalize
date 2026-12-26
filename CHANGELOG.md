@@ -1,3 +1,14 @@
+## [1.47.4] - 2026-12-26
+
+### 🐛 Bug Fixes
+
+- *(tags)* Handle Opus and FLAC in Ogg files (#345)
+- *(audio)* Use the MPEG-TS default codec (#343)
+- *(audio)* Require M2TS mode for Blu-ray PCM
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.47.4
 ## [1.47.3] - 2026-12-26
 
 ### 🐛 Bug Fixes
