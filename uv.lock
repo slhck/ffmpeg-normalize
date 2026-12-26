@@ -32,7 +32,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ffmpeg-progress-yield", specifier = ">=1.0.1" },
+    { name = "ffmpeg-progress-yield", specifier = ">=1.1.5" },
     { name = "mutagen", specifier = ">=1.47.0" },
     { name = "rich", specifier = ">=13.7.0" },
     { name = "rich-argparse", specifier = ">=1.5.0" },
@@ -48,14 +48,14 @@ dev = [
 
 [[package]]
 name = "ffmpeg-progress-yield"
-version = "1.1.3"
+version = "1.1.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/36/eb/f4836c4c30cef5f26cb0d77fa16938303665f87c1e0f64c2812d00706ecf/ffmpeg_progress_yield-1.1.3.tar.gz", hash = "sha256:79bf782a6d6bf9be64bea1d3b7a0f777f11057705935128a225970db74dedf85", size = 10012, upload-time = "2026-03-30T15:38:45.453Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b1/cf/4bc4f2531af64d29b28a57d8caaed3f7bcd94c2f36a471920f83b3ea6213/ffmpeg_progress_yield-1.1.5.tar.gz", hash = "sha256:2b854c536d8e409bfbb0685e4e994b14e7cf73aec55b6fc7ae4350081d64454e", size = 10929, upload-time = "2026-12-26T11:41:30.295Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fd/c7/c42ce9353ae6b70bd920856a97736ac81e068901fb537126365e6735f1c8/ffmpeg_progress_yield-1.1.3-py3-none-any.whl", hash = "sha256:4eb4948a72414608c7b05c8061aff85ff47e31e33f629abc22d08d0b03196c62", size = 12709, upload-time = "2026-03-30T15:38:44.575Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/39/45ed8d360434cc5fb6b675ead1e90b4185508ece9241c7fcda186d8e1e70/ffmpeg_progress_yield-1.1.5-py3-none-any.whl", hash = "sha256:44f4f7c86450be8e7b8ebc4ef99b3b02594b02739e46238839f72a478235112a", size = 12875, upload-time = "2026-12-26T11:41:29.205Z" },
 ]
 
 [[package]]
