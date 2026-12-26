@@ -61,7 +61,7 @@ This normalizes all MP3 files in the current directory, outputs as MP3 at 320 kb
 ffmpeg-normalize picks the audio codec for you, based on the output container:
 
 - For containers that can store uncompressed audio (such as WAV, MKV, or MOV), it uses **PCM** audio, matching the input bit depth. This is lossless, but produces large files.
-- For containers that cannot store PCM (MP3, MP4/M4A, FLAC, Ogg, Opus, WebM), it uses the **same default codec that ffmpeg itself would pick for that container**, so you do not have to specify one. For example:
+- For containers that cannot store PCM (MP3, MP4/M4A, FLAC, MPEG-TS, Ogg, Opus, WebM), it uses the **same default codec that ffmpeg itself would pick for that container**, so you do not have to specify one. For example:
 
 An MP4 file normally gets AAC audio. With `--match-source`, the program tries to keep each track's original codec, sample rate and approximate bitrate. The program re-encodes the audio, which can reduce quality with formats such as MP3.
 

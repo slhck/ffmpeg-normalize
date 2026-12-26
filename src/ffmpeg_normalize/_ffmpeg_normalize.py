@@ -22,6 +22,7 @@ from ._cmd_utils import (
     ffmpeg_has_loudnorm,
     get_ffmpeg_exe,
     get_muxer_default_audio_encoder,
+    supports_pcm_codec,
     validate_input_file,
 )
 from ._console import ProgressDisplay, display_name, get_console
@@ -390,7 +391,11 @@ class FFmpegNormalize:
         self.jobs = jobs
 
         if self.output_format in PCM_INCOMPATIBLE_FORMATS:
-            if self.audio_codec is not None and "pcm" in self.audio_codec:
+            if (
+                self.audio_codec is not None
+                and "pcm" in self.audio_codec
+                and not supports_pcm_codec(self.output_format, self.audio_codec)
+            ):
                 raise FFmpegNormalizeError(
                     f"Output format {self.output_format} does not support PCM audio. "
                     "Please choose a suitable audio codec with the -c:a option."
@@ -458,7 +463,11 @@ class FFmpegNormalize:
 
         ext = os.path.splitext(output_file)[1][1:].lower()
         if not self.output_format and ext in PCM_INCOMPATIBLE_EXTS:
-            if self.audio_codec is not None and "pcm" in self.audio_codec:
+            if (
+                self.audio_codec is not None
+                and "pcm" in self.audio_codec
+                and not supports_pcm_codec(ext, self.audio_codec)
+            ):
                 raise FFmpegNormalizeError(
                     f"Output extension {ext} does not support PCM audio. "
                     "Please choose a suitable audio codec with the -c:a option."

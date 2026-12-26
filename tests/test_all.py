@@ -1310,6 +1310,14 @@ class TestFFmpegNormalize:
         )
         assert "does not support" in stderr
 
+    @pytest.mark.parametrize("flags", [["-ext", "ts"], ["-ofmt", "mpegts"]])
+    def test_mpegts_pcm_fail(self, flags):
+        # ffmpeg would write the audio as private data that cannot be read back.
+        _, stderr = ffmpeg_normalize_call(
+            ["tests/test.mp4", *flags, "-c:a", "pcm_s16le"]
+        )
+        assert "does not support PCM audio" in stderr
+
     def test_ext_mp3(self):
         ffmpeg_normalize_call(["tests/test.mp4", "-ext", "mp3", "-c:a", "libmp3lame"])
         assert os.path.isfile("normalized/test.mp3")
@@ -1342,11 +1350,18 @@ class TestFFmpegNormalize:
             ("f4v", [], "aac"),
             ("m4b", [], "aac"),
             ("m4v", [], "aac"),
+            ("m2t", [], "mp2"),
+            ("m2ts", [], "mp2"),
             ("mp2", [], "mp2"),
+            ("mts", [], "mp2"),
+            ("ts", [], "mp2"),
             ("tta", [], "tta"),
             ("wv", [], "wavpack"),
             ("m4r", ["-ofmt", "ipod"], "aac"),
             ("bin", ["-ofmt", "adts"], "aac"),
+            ("bin", ["-ofmt", "mpegts"], "mp2"),
+            # Blu-ray PCM is the only PCM codec that MPEG-TS can store.
+            ("m2ts", ["-c:a", "pcm_bluray"], "pcm_bluray"),
             # An explicit format overrides the extension, including for PCM.
             ("m4v", ["-ofmt", "mov"], "pcm_s16le"),
             ("m4v", ["-ofmt", "mov", "-c:a", "pcm_s16le"], "pcm_s16le"),

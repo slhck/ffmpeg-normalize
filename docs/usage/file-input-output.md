@@ -156,7 +156,7 @@ The program tests the encoder on a few frames, even in a dry run. If it needs to
 When you do not pass `-c:a`/`--audio-codec` or `--match-source`, `ffmpeg-normalize` picks the audio codec for you, based on the output container:
 
 - For containers that can store uncompressed audio (such as WAV, MKV, or MOV), it uses **PCM** audio, matching the input bit depth. This is lossless, but produces large files.
-- For containers that cannot store PCM (MP3, MP4/M4A, FLAC, Ogg, Opus, WebM), it uses the **same default codec that ffmpeg itself would pick for that container**, so you do not have to specify one. For example:
+- For containers that cannot store PCM (MP3, MP4/M4A, FLAC, MPEG-TS, Ogg, Opus, WebM), it uses the **same default codec that ffmpeg itself would pick for that container**, so you do not have to specify one. For example:
 
     - `.mp3` → MP3 (`libmp3lame`)
     - `.m4a` / `.mp4` → AAC
