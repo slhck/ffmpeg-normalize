@@ -1318,6 +1318,24 @@ class TestFFmpegNormalize:
         )
         assert "does not support PCM audio" in stderr
 
+    @pytest.mark.parametrize(
+        ("extension", "flags"),
+        [
+            ("ts", []),
+            ("mts", []),
+            ("m2t", []),
+            ("bin", ["-ofmt", "mpegts"]),
+            ("m2ts", ["-e", "-mpegts_m2ts_mode 0"]),
+        ],
+    )
+    def test_bluray_pcm_requires_m2ts_mode(self, tmp_path, extension, flags):
+        output = tmp_path / f"out.{extension}"
+        _, stderr = ffmpeg_normalize_call(
+            ["tests/test.m4a", "-c:a", "pcm_bluray", "-o", str(output), *flags]
+        )
+        assert "pcm_bluray requires M2TS mode" in stderr
+        assert not output.exists()
+
     def test_ext_mp3(self):
         ffmpeg_normalize_call(["tests/test.mp4", "-ext", "mp3", "-c:a", "libmp3lame"])
         assert os.path.isfile("normalized/test.mp3")
@@ -1362,6 +1380,8 @@ class TestFFmpegNormalize:
             ("bin", ["-ofmt", "mpegts"], "mp2"),
             # Blu-ray PCM is the only PCM codec that MPEG-TS can store.
             ("m2ts", ["-c:a", "pcm_bluray"], "pcm_bluray"),
+            ("m2ts", ["-ofmt", "mpegts", "-c:a", "pcm_bluray"], "pcm_bluray"),
+            ("ts", ["-c:a", "pcm_bluray", "-e", "-mpegts_m2ts_mode 1"], "pcm_bluray"),
             # An explicit format overrides the extension, including for PCM.
             ("m4v", ["-ofmt", "mov"], "pcm_s16le"),
             ("m4v", ["-ofmt", "mov", "-c:a", "pcm_s16le"], "pcm_s16le"),

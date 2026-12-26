@@ -163,6 +163,8 @@ When you do not pass `-c:a`/`--audio-codec` or `--match-source`, `ffmpeg-normali
     - `.flac` → FLAC
     - `.opus` → Opus (`libopus`)
 
+MPEG-TS output (`.ts`, `.m2t`, `.mts`, `.m2ts`) normally uses MP2, which downmixes surround audio to stereo. To keep 5.1 channels, use `-c:a ac3` or `--match-source`. For Blu-ray PCM, use `-c:a pcm_bluray` with a `.m2ts` output file.
+
 The exact codec is read from your ffmpeg build at runtime rather than hardcoded, so it always matches what plain ffmpeg would do. This means it can differ between builds: for example, on some builds `.ogg` defaults to FLAC rather than Vorbis. To see what your ffmpeg would choose for a given container, run e.g. `ffmpeg -h muxer=flac` and look at the "Default audio codec" line.
 
 You can always override this by setting `-c:a` explicitly, for example `-c:a libvorbis` to force an Ogg Vorbis file. Note that re-encoding to a lossy codec (MP3, AAC, Opus, …) introduces [generation loss](https://en.wikipedia.org/wiki/Generation_loss); to keep your audio lossless, use a PCM-capable container (WAV, MKV) or a lossless codec such as FLAC.

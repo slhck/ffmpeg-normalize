@@ -389,11 +389,13 @@ def _try_encoder(
         cmd.extend(["-ar:a:0", str(settings.sample_rate)])
     if settings.output_format:
         cmd.extend(["-f", settings.output_format])
-    # needed for experimental encoders
+    # Match the final muxer mode and allow experimental encoders.
     output_options = settings.extra_output_options or []
     for option, value in zip(output_options, output_options[1:]):
         if option in ("-strict", "-strict:a", f"-strict:a:{index}"):
             cmd.extend(["-strict", value])
+        elif option == "-mpegts_m2ts_mode":
+            cmd.extend([option, value])
 
     with TemporaryDirectory() as temp_dir:
         cmd.append(os.path.join(temp_dir, f"trial.{media_file.output_ext}"))

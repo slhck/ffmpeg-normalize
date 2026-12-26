@@ -17,6 +17,7 @@ from rich.text import Text
 
 from ._cmd_utils import (
     describe_error,
+    MPEGTS_CONTAINERS,
     PCM_INCOMPATIBLE_EXTS,
     PCM_INCOMPATIBLE_FORMATS,
     ffmpeg_has_loudnorm,
@@ -462,6 +463,27 @@ class FFmpegNormalize:
             raise FFmpegNormalizeError(f"file {input_file} does not exist")
 
         ext = os.path.splitext(output_file)[1][1:].lower()
+        if (
+            self.audio_codec == "pcm_bluray"
+            and (self.output_format or ext) in MPEGTS_CONTAINERS
+        ):
+            # ffmpeg infers M2TS mode from the suffix even with -f mpegts.
+            options = self.extra_output_options or []
+            mode = "auto"
+            for option, value in zip(options, options[1:]):
+                if option == "-mpegts_m2ts_mode":
+                    mode = value.lower()
+            m2ts = (
+                ext == "m2ts"
+                if mode in ("auto", "-1")
+                else mode in ("1", "on", "yes", "true", "y")
+            )
+            if not m2ts:
+                raise FFmpegNormalizeError(
+                    "pcm_bluray requires M2TS mode. Use a .m2ts output file "
+                    "or choose another audio codec."
+                )
+
         if not self.output_format and ext in PCM_INCOMPATIBLE_EXTS:
             if (
                 self.audio_codec is not None
