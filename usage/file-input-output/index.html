@@ -1486,7 +1486,7 @@ ffmpeg-normalize --input-list filelist.txt -c:a aac -b:a 192k
 <ul>
 <li>For containers that can store uncompressed audio (such as WAV, MKV, or MOV), it uses <strong>PCM</strong> audio, matching the input bit depth. This is lossless, but produces large files.</li>
 <li>
-<p>For containers that cannot store PCM (MP3, MP4/M4A, FLAC, Ogg, Opus, WebM), it uses the <strong>same default codec that ffmpeg itself would pick for that container</strong>, so you do not have to specify one. For example:</p>
+<p>For containers that cannot store PCM (MP3, MP4/M4A, FLAC, MPEG-TS, Ogg, Opus, WebM), it uses the <strong>same default codec that ffmpeg itself would pick for that container</strong>, so you do not have to specify one. For example:</p>
 <ul>
 <li><code>.mp3</code> → MP3 (<code>libmp3lame</code>)</li>
 <li><code>.m4a</code> / <code>.mp4</code> → AAC</li>
