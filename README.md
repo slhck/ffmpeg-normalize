@@ -9,7 +9,7 @@
 ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/slhck/ffmpeg-normalize/python-package.yml)
 
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
-[![All Contributors](https://img.shields.io/badge/all_contributors-30-orange.svg?style=flat-square)](#contributors-)
+[![All Contributors](https://img.shields.io/badge/all_contributors-31-orange.svg?style=flat-square)](#contributors-)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
 
 A utility for batch-normalizing audio using ffmpeg.
@@ -183,6 +183,7 @@ The only reason this project exists in its current form is because [@benjaoming]
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/42potatohead"><img src="https://avatars.githubusercontent.com/u/169598957?v=4&size=100" width="100px" height="100px" alt="Zaid Abu Baker"/><br /><sub><b>Zaid Abu Baker</b></sub></a><br /><a href="https://github.com/slhck/ffmpeg-normalize/commits?author=42potatohead" title="Code">💻</a> <a href="https://github.com/slhck/ffmpeg-normalize/commits?author=42potatohead" title="Tests">⚠️</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/Jameslaim"><img src="https://avatars.githubusercontent.com/u/205213068?v=4&size=100" width="100px" height="100px" alt="James Laim"/><br /><sub><b>James Laim</b></sub></a><br /><a href="https://github.com/slhck/ffmpeg-normalize/commits?author=Jameslaim" title="Code">💻</a> <a href="https://github.com/slhck/ffmpeg-normalize/commits?author=Jameslaim" title="Tests">⚠️</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/trydavidqix"><img src="https://avatars.githubusercontent.com/u/193255351?v=4&size=100" width="100px" height="100px" alt="David William"/><br /><sub><b>David William</b></sub></a><br /><a href="https://github.com/slhck/ffmpeg-normalize/commits?author=trydavidqix" title="Code">💻</a> <a href="https://github.com/slhck/ffmpeg-normalize/commits?author=trydavidqix" title="Tests">⚠️</a></td>
     </tr>
   </tbody>
   <tfoot>
