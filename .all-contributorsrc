@@ -263,6 +263,16 @@
         "code",
         "test"
       ]
+    },
+    {
+      "login": "42potatohead",
+      "name": "Zaid Abu Baker",
+      "avatar_url": "https://avatars.githubusercontent.com/u/169598957?v=4",
+      "profile": "https://github.com/42potatohead",
+      "contributions": [
+        "code",
+        "test"
+      ]
     }
   ],
   "contributorsPerLine": 7,
