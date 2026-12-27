@@ -391,7 +391,7 @@ class FFmpegNormalize:
             )
         self.jobs = jobs
 
-        if self.output_format in PCM_INCOMPATIBLE_FORMATS:
+        if not self.replaygain and self.output_format in PCM_INCOMPATIBLE_FORMATS:
             if (
                 self.audio_codec is not None
                 and "pcm" in self.audio_codec
@@ -462,13 +462,20 @@ class FFmpegNormalize:
         if not os.path.exists(input_file):
             raise FFmpegNormalizeError(f"file {input_file} does not exist")
 
-        input_ext = os.path.splitext(input_file)[1].lower()
-        if self.replaygain and input_ext not in REPLAYGAIN_EXTS:
-            raise FFmpegNormalizeError(
-                f"ffmpeg-normalize does not support ReplayGain tagging for '{input_file}'. "
-                f"Supported extensions: {', '.join(sorted(REPLAYGAIN_EXTS))}."
-            )
+        if self.replaygain:
+            if os.path.splitext(input_file)[1].lower() not in REPLAYGAIN_EXTS:
+                raise FFmpegNormalizeError(
+                    f"ffmpeg-normalize does not support ReplayGain tagging for '{input_file}'. "
+                    f"Supported extensions: {', '.join(sorted(REPLAYGAIN_EXTS))}."
+                )
+            output_file = input_file
+        else:
+            self._validate_output_codec(output_file)
 
+        self.media_files.append(MediaFile(self, input_file, output_file))
+        self.file_count += 1
+
+    def _validate_output_codec(self, output_file: str) -> None:
         ext = os.path.splitext(output_file)[1][1:].lower()
         if (
             self.audio_codec == "pcm_bluray"
@@ -511,9 +518,6 @@ class FFmpegNormalize:
                     "default audio codec could not be determined. Please choose a "
                     "suitable audio codec with the -c:a option."
                 )
-
-        self.media_files.append(MediaFile(self, input_file, output_file))
-        self.file_count += 1
 
     @staticmethod
     def validate_input_files(input_files: list[str]) -> list[str]:

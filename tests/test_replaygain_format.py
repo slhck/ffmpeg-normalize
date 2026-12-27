@@ -5,6 +5,7 @@ import sys
 
 import pytest
 from mutagen.mp3 import MP3
+from mutagen.mp4 import MP4
 
 from ffmpeg_normalize import FFmpegNormalize, FFmpegNormalizeError
 
@@ -93,4 +94,55 @@ def test_input_list_rejects_unsupported_replaygain_input(tmp_path):
     result = run(tmp_path, "--input-list", input_list, "--replaygain")
     assert result.returncode == 1, result.stderr
     assert "does not support ReplayGain" in result.stderr
+    assert source.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {},
+        {"output_format": "mp3"},
+        {"audio_codec": "pcm_bluray", "output_format": "mpegts"},
+    ],
+)
+def test_replaygain_ignores_output_encoding(tmp_path, options):
+    source = make_audio(tmp_path / "input.mp3")
+    normalizer = FFmpegNormalize(replaygain=True, **options)
+    normalizer.add_media_file(str(source), str(source))
+    normalizer.run_normalization()
+    assert normalizer.media_files[0].error is None
+    assert "TXXX:REPLAYGAIN_TRACK_GAIN" in MP3(source)
+    assert next(iter(normalizer.media_files[0].get_stats()))["ebu_pass2"] is not None
+
+
+def test_replaygain_ignores_unused_output_path(tmp_path):
+    source = make_audio(tmp_path / "input.mp3")
+    destination = tmp_path / "unused" / "out.mp3"
+    result = run(tmp_path, source, "--replaygain", "-o", destination, "-ofmt", "mp3")
+    assert result.returncode == 0, result.stderr
+    assert not destination.parent.exists()
+    assert "TXXX:REPLAYGAIN_TRACK_GAIN" in MP3(source)
+
+
+def test_replaygain_uses_selected_stream_regardless_of_output(tmp_path):
+    source = tmp_path / "input.m4a"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=2"]
+        + ["-f", "lavfi", "-i", "sine=duration=2,volume=-12dB"]
+        + ["-map", "0:a", "-map", "1:a", str(source)],
+        check=True,
+    )
+    key = "----:com.apple.iTunes:REPLAYGAIN_TRACK_GAIN"
+    gains = []
+    for index in (0, 1):
+        result = run(tmp_path, source, "--replaygain", "-as", index, "-ofmt", "mp3")
+        assert result.returncode == 0, result.stderr
+        gains.append(float(MP4(source)[key][0].split()[0]))
+    assert gains[1] - gains[0] == pytest.approx(12, abs=0.3)
+    assert not (tmp_path / "normalized").exists()
+
+    before = source.read_bytes()
+    result = run(tmp_path, source, "--replaygain", "-as", 2)
+    assert result.returncode == 1
+    assert "No audio streams selected" in result.stderr
     assert source.read_bytes() == before

@@ -210,7 +210,9 @@ Write [ReplayGain](https://en.wikipedia.org/wiki/ReplayGain) tags to the origina
 This mode updates tags in place. For MP3, it replaces track gain and peak
 regardless of capitalization and preserves album tags.
 
-Only works with EBU normalization, and only with .mp3, .mp4/.m4a, .ogg, .opus for now.
+ReplayGain requires EBU normalization and supports `.m4a`, `.m4v`, `.mov`, `.mp3`, `.mp4`, `.ogg` and `.opus`.
+If you specify an unsupported file directly or through `--input-list`, the run stops before any tags are written. Recursive folder searches skip unsupported files.
+Output paths, codecs and container formats are ignored.
 
 The track gain is computed against the target level (`-t`), except for Opus, whose `R128_TRACK_GAIN` tag is always relative to -23 LUFS as defined in RFC 7845.
 
@@ -490,7 +492,7 @@ The program additionally respects environment variables:
 
 Sets the path to the temporary directory in which files are
 stored before being moved to the final output directory.
-Only valid for ReplayGain, trial encodes with `--match-source` and when the input file == output file.
+Only valid for trial encodes with `--match-source` and when the input file == output file.
 Note: You need to use full paths.
 
 ### `FFMPEG_PATH`
