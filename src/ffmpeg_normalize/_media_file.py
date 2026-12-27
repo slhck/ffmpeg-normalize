@@ -46,8 +46,8 @@ _logger.addFilter(add_file_name)
 
 # Note: this does not contain MP3, see https://github.com/slhck/ffmpeg-normalize/issues/246
 # We may need to remove other formats as well, to be checked.
-AUDIO_ONLY_FORMATS = {"aac", "ast", "mka", "oga", "ogg", "opus", "wav"}
-ONE_STREAM = {"aac", "ast", "flac", "mp3", "wav"}
+AUDIO_ONLY_FORMATS = {"aac", "adts", "ast", "mka", "oga", "ogg", "opus", "wav"}
+ONE_STREAM = {"aac", "adts", "ast", "flac", "mp3", "wav"}
 # Input files that _write_replaygain_tags() can write to
 REPLAYGAIN_EXTS = {".mp3", ".mp4", ".m4a", ".m4v", ".mov", ".ogg", ".opus"}
 
@@ -197,6 +197,11 @@ class MediaFile:
 
         self.parse_streams()
 
+    @property
+    def _output_container(self) -> str:
+        """Return the explicit muxer name or the extension used to infer it."""
+        return (self.ffmpeg_normalize.output_format or self.output_ext).lower()
+
     def _stream_ids(self) -> list[int]:
         """
         Get all stream IDs of this file.
@@ -328,8 +333,8 @@ class MediaFile:
                 f"Input file {self.input_file} does not contain any audio streams"
             )
 
-        output_ext = self.output_ext.lower()
-        if output_ext in ONE_STREAM and len(self.streams["audio"]) > 1:
+        output_container = self._output_container
+        if output_container in ONE_STREAM and len(self.streams["audio"]) > 1:
             selected = self._get_streams_to_normalize()
             if not selected:
                 raise FFmpegNormalizeError(
@@ -345,7 +350,7 @@ class MediaFile:
             self.streams["video"] = {
                 stream_id: stream
                 for stream_id, stream in self.streams["video"].items()
-                if output_ext in {"flac", "mp3"} and stream.attached_pic
+                if output_container in {"flac", "mp3"} and stream.attached_pic
             }
             self.streams["subtitle"] = {}
             self.attachment_streams = []
@@ -982,11 +987,11 @@ class MediaFile:
         Returns:
             bool: True if the output file can contain video, False otherwise
         """
-        if self.output_ext.lower() in AUDIO_ONLY_FORMATS:
+        if self._output_container in AUDIO_ONLY_FORMATS:
             return False
 
         # FLAC holds pictures (cover art), not video
-        if self.output_ext.lower() == "flac" and not all(
+        if self._output_container == "flac" and not all(
             stream.attached_pic for stream in self.streams["video"].values()
         ):
             return False
@@ -1412,7 +1417,7 @@ class MediaFile:
             else:
                 if not self.ffmpeg_normalize.video_disable:
                     _logger.warning(
-                        f"The chosen output extension {self.output_ext} does not support video/cover art. It will be disabled."
+                        f"The chosen output format {self._output_container} does not support video/cover art. It will be disabled."
                     )
 
         # ... and map the output of the normalization filters
@@ -1496,7 +1501,11 @@ class MediaFile:
             cmd.extend(["-c:s", "copy"])
 
         # ... and attachments, which only Matroska can hold
-        if self.attachment_streams and self.output_ext.lower() in ("mkv", "mka"):
+        if self.attachment_streams and self._output_container in (
+            "mkv",
+            "mka",
+            "matroska",
+        ):
             for idx, s in enumerate(self.attachment_streams):
                 # the muxer needs each attachment's filename and mimetype tags
                 cmd.extend(
