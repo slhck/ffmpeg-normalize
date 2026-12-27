@@ -1,3 +1,17 @@
+## [1.47.8] - 2026-12-27
+
+### 🐛 Bug Fixes
+
+- Reject unsupported explicit ReplayGain inputs
+- *(tags)* Detach ReplayGain from output encoding
+
+### 📚 Documentation
+
+- *(credits)* Add trydavidqix for code and tests
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Bump version to 1.47.8
 ## [1.47.7] - 2026-12-27
 
 ### 🐛 Bug Fixes

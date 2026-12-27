@@ -13,7 +13,7 @@ wheels = [
 
 [[package]]
 name = "ffmpeg-normalize"
-version = "1.47.7"
+version = "1.47.8"
 source = { editable = "." }
 dependencies = [
     { name = "ffmpeg-progress-yield" },
