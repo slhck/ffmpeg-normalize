@@ -29,7 +29,7 @@ from ._cmd_utils import (
 from ._console import ProgressDisplay, display_name, get_console
 from ._errors import FFmpegNormalizeError
 from ._jobs import run_parallel
-from ._media_file import MediaFile
+from ._media_file import MediaFile, REPLAYGAIN_EXTS
 
 if TYPE_CHECKING:
     from concurrent.futures import Future
@@ -461,6 +461,13 @@ class FFmpegNormalize:
         """
         if not os.path.exists(input_file):
             raise FFmpegNormalizeError(f"file {input_file} does not exist")
+
+        input_ext = os.path.splitext(input_file)[1].lower()
+        if self.replaygain and input_ext not in REPLAYGAIN_EXTS:
+            raise FFmpegNormalizeError(
+                f"ffmpeg-normalize does not support ReplayGain tagging for '{input_file}'. "
+                f"Supported extensions: {', '.join(sorted(REPLAYGAIN_EXTS))}."
+            )
 
         ext = os.path.splitext(output_file)[1][1:].lower()
         if (
