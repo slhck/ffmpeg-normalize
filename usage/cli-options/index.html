@@ -2794,7 +2794,8 @@ normal.m4a       0         -21.1          -23.0             -18.4       -1.9  no
 <p>Lossy encoding and post-filters can change the final level or peak. Inspect failed measurements before increasing the tolerances.</p>
 <h3 id="-replaygain"><code>--replaygain</code></h3>
 <p>Write <a href="https://en.wikipedia.org/wiki/ReplayGain">ReplayGain</a> tags to the original file without normalizing.</p>
-<p>This mode will overwrite the input file and ignore other options. It will strip all ReplayGain tags.</p>
+<p>This mode updates tags in place. For MP3, it replaces track gain and peak
+regardless of capitalization and preserves album tags.</p>
 <p>Only works with EBU normalization, and only with .mp3, .mp4/.m4a, .ogg, .opus for now.</p>
 <p>The track gain is computed against the target level (<code>-t</code>), except for Opus, whose <code>R128_TRACK_GAIN</code> tag is always relative to -23 LUFS as defined in RFC 7845.</p>
 <h3 id="-batch"><code>--batch</code></h3>
