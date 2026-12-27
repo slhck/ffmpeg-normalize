@@ -11,6 +11,7 @@ from shutil import copyfile, copyfileobj, copymode, rmtree
 from tempfile import mkdtemp, mkstemp
 from typing import TYPE_CHECKING, Iterable, Iterator, Literal, TypedDict, Union
 
+from mutagen.flac import FLAC
 from mutagen.id3 import ID3, TXXX
 from mutagen.mp3 import MP3
 from mutagen.mp4 import MP4
@@ -920,9 +921,11 @@ class MediaFile:
                 mp3 = MP3(output_file, ID3=ID3)
                 if not mp3.tags:
                     return
-                # Remove REPLAYGAIN_* tags
+                # Remove REPLAYGAIN_* tags, case-insensitive
                 tags_to_remove = [
-                    key for key in mp3.tags if key.startswith("TXXX:REPLAYGAIN_")
+                    key
+                    for key in mp3.tags
+                    if key.upper().startswith("TXXX:REPLAYGAIN_")
                 ]
                 for tag in tags_to_remove:
                     del mp3.tags[tag]
@@ -957,20 +960,24 @@ class MediaFile:
                 _logger.warning(
                     f"Could not strip ReplayGain tags from {output_file}: {e}"
                 )
-        elif output_file_ext in [".ogg", ".opus"]:
+        elif output_file_ext in [".flac", ".ogg", ".opus"]:
             try:
-                ogg = _open_ogg(output_file)
+                audio = (
+                    FLAC(output_file)
+                    if output_file_ext == ".flac"
+                    else _open_ogg(output_file)
+                )
                 # Remove REPLAYGAIN_* and R128_* tags (Opus uses the latter),
                 # case-insensitive
                 tags_to_remove = [
                     key
-                    for key in ogg.keys()
+                    for key in audio.keys()
                     if key.upper().startswith(("REPLAYGAIN_", "R128_"))
                 ]
                 for tag in tags_to_remove:
-                    del ogg[tag]
+                    del audio[tag]
                 if tags_to_remove:
-                    ogg.save()
+                    audio.save()
                     _logger.debug(
                         f"Stripped {len(tags_to_remove)} ReplayGain tag(s) from {output_file}"
                     )

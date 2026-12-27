@@ -2647,6 +2647,30 @@ class TestFileValidation:
         assert "REPLAYGAIN_TRACK_GAIN" not in tags
         assert tags["TITLE"] == ["Keep me"]
 
+    @pytest.mark.parametrize("ext, codec", [("flac", "flac"), ("mp3", "libmp3lame")])
+    @pytest.mark.parametrize("threshold", ["0", "99"])
+    def test_lowercase_replaygain_tags_stripped(self, tmp_path, ext, codec, threshold):
+        """Test that lowercase tags are stripped, also from a skipped file."""
+        import mutagen
+
+        track = tmp_path / f"tagged.{ext}"
+        output = tmp_path / f"normalized.{ext}"
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=3"]
+            + ["-metadata", "title=Keep me"]
+            + ["-metadata", "replaygain_track_gain=+10.00 dB", str(track)],
+            check=True,
+        )
+        assert "replaygain" in mutagen.File(track).pprint().lower()
+
+        ffmpeg_normalize_call(
+            [str(track), "-o", str(output), "-c:a", codec, "--threshold", threshold]
+        )
+
+        tags = mutagen.File(output).pprint()
+        assert "replaygain" not in tags.lower()
+        assert "Keep me" in tags
+
 
 def test_ffmpeg_env():
     """Verify that ffmpeg_env context manager sets environment correctly."""
