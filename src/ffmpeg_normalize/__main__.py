@@ -496,7 +496,8 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
         help=textwrap.dedent(
             """\
         Write ReplayGain tags to the original file without normalizing.
-        This mode will overwrite the input file and ignore other options. It will strip all ReplayGain tags.
+        This mode updates tags in place. For MP3, it replaces track gain and peak
+        regardless of capitalization and preserves album tags.
         Only works with EBU normalization, and only with .mp3, .mp4/.m4a, .ogg, .opus for now.
         """
         ),

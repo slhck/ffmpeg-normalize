@@ -207,7 +207,8 @@ Lossy encoding and post-filters can change the final level or peak. Inspect fail
 
 Write [ReplayGain](https://en.wikipedia.org/wiki/ReplayGain) tags to the original file without normalizing.
 
-This mode will overwrite the input file and ignore other options. It will strip all ReplayGain tags.
+This mode updates tags in place. For MP3, it replaces track gain and peak
+regardless of capitalization and preserves album tags.
 
 Only works with EBU normalization, and only with .mp3, .mp4/.m4a, .ogg, .opus for now.
 

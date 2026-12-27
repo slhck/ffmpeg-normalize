@@ -1632,6 +1632,37 @@ class TestFFmpegNormalize:
         assert tags is not None
         assert "TXXX:REPLAYGAIN_TRACK_GAIN" in tags
 
+    def test_replaygain_mp3_replaces_track_tags_regardless_of_case(self, tmp_path):
+        from mutagen.id3 import ID3, TXXX
+
+        track = tmp_path / "tagged.mp3"
+        shutil.copy("tests/test.mp3", track)
+        tags = ID3(str(track))
+        tags.add(TXXX(desc="replaygain_track_gain", text=["+10.00 dB"]))
+        tags.add(TXXX(desc="ReplayGain_Track_Peak", text=["0.123456"]))
+        tags.add(TXXX(desc="REPLAYGAIN_TRACK_GAIN", text=["+20.00 dB"]))
+        tags.add(TXXX(desc="replaygain_album_gain", text=["-4.00 dB"]))
+        tags.add(TXXX(desc="comment", text=["Keep me"]))
+        tags.save()
+
+        ffmpeg_normalize_call([str(track), "--replaygain"])
+
+        tags = ID3(str(track))
+        track_keys = {
+            key for key in tags if key.upper().startswith("TXXX:REPLAYGAIN_TRACK_")
+        }
+        assert track_keys == {
+            "TXXX:REPLAYGAIN_TRACK_GAIN",
+            "TXXX:REPLAYGAIN_TRACK_PEAK",
+        }
+        assert tags["TXXX:REPLAYGAIN_TRACK_GAIN"].text[0] not in {
+            "+10.00 dB",
+            "+20.00 dB",
+        }
+        assert tags["TXXX:REPLAYGAIN_TRACK_PEAK"].text != ["0.123456"]
+        assert tags["TXXX:replaygain_album_gain"].text == ["-4.00 dB"]
+        assert tags["TXXX:comment"].text == ["Keep me"]
+
     def test_replaygain_mp3_without_id3_tag(self, tmp_path):
         from mutagen.id3 import ID3
         from mutagen.mp3 import MP3

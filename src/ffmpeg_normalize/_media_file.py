@@ -860,6 +860,14 @@ class MediaFile:
                 mp3.add_tags()
             if mp3.tags is None:
                 return
+            # ID3 frame descriptions are case-sensitive. Remove previous track
+            # values without discarding album gain or unrelated user text.
+            for key in list(mp3.tags):
+                if key.upper() in (
+                    "TXXX:REPLAYGAIN_TRACK_GAIN",
+                    "TXXX:REPLAYGAIN_TRACK_PEAK",
+                ):
+                    del mp3.tags[key]
             mp3.tags.add(
                 TXXX(desc="REPLAYGAIN_TRACK_GAIN", text=[f"{track_gain:.2f} dB"])
             )
