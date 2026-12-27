@@ -1,3 +1,18 @@
+## [1.47.5] - 2026-12-27
+
+### 🐛 Bug Fixes
+
+- *(streams)* Honor the explicit output format (#348)
+- *(streams)* Drop unsupported streams with one audio track
+
+### 📚 Documentation
+
+- *(credits)* Add 42potatohead for code and tests
+
+### ⚙️ Miscellaneous Tasks
+
+- *(ci)* Restrict workflow permissions and pin actions
+- *(release)* Bump version to 1.47.5
 ## [1.47.4] - 2026-12-26
 
 ### 🐛 Bug Fixes
