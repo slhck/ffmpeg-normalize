@@ -275,7 +275,10 @@ class TestFFmpegNormalize:
 
         assert stat.S_IMODE(test_file.stat().st_mode) == 0o644
 
-    def test_flac_keeps_cover_art(self, tmp_path):
+    @pytest.mark.parametrize(
+        "extension, codec", [("flac", "flac"), ("mp3", "libmp3lame")]
+    )
+    def test_single_audio_track_keeps_cover_art(self, tmp_path, extension, codec):
         cover = tmp_path / "cover.png"
         track = tmp_path / "track.flac"
         subprocess.check_call(
@@ -316,9 +319,9 @@ class TestFFmpegNormalize:
                 str(track),
             ]
         )
-        output = tmp_path / "out.flac"
+        output = tmp_path / f"out.{extension}"
 
-        ffmpeg_normalize_call([str(track), "-c:a", "flac", "-o", str(output)])
+        ffmpeg_normalize_call([str(track), "-c:a", codec, "-o", str(output)])
 
         pictures = [
             s

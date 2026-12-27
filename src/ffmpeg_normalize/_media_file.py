@@ -334,7 +334,10 @@ class MediaFile:
             )
 
         output_container = self._output_container
-        if output_container in ONE_STREAM and len(self.streams["audio"]) > 1:
+        if output_container not in ONE_STREAM:
+            return
+
+        if len(self.streams["audio"]) > 1:
             selected = self._get_streams_to_normalize()
             if not selected:
                 raise FFmpegNormalizeError(
@@ -346,14 +349,15 @@ class MediaFile:
                 )
             first_stream = selected[0]
             self.streams["audio"] = {first_stream.stream_id: first_stream}
-            # FLAC and MP3 only take one audio stream but can keep cover art.
-            self.streams["video"] = {
-                stream_id: stream
-                for stream_id, stream in self.streams["video"].items()
-                if output_container in {"flac", "mp3"} and stream.attached_pic
-            }
-            self.streams["subtitle"] = {}
-            self.attachment_streams = []
+
+        # FLAC and MP3 only take one audio stream but can keep cover art.
+        self.streams["video"] = {
+            stream_id: stream
+            for stream_id, stream in self.streams["video"].items()
+            if output_container in {"flac", "mp3"} and stream.attached_pic
+        }
+        self.streams["subtitle"] = {}
+        self.attachment_streams = []
 
     def _get_streams_to_normalize(self) -> list[AudioStream]:
         """

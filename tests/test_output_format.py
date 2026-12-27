@@ -12,6 +12,7 @@ import pytest
     [
         ("wav", "mkv", 2, ["audio"]),
         ("wav", "mkv", 1, ["audio"]),
+        ("mp3", "wav", 1, ["audio"]),
         ("matroska", "wav", 2, ["video", "audio", "audio", "attachment"]),
         ("adts", "mkv", 2, ["audio"]),
         (None, "wav", 2, ["audio"]),
@@ -59,6 +60,45 @@ def test_stream_selection_uses_explicit_output_format(
     )
 
     destination = tmp_path / f"output.{suffix}"
+    assert normalize_and_probe(source, destination, output_format) == expected_types
+
+
+@pytest.mark.parametrize(
+    "output_format, expected_types",
+    [
+        ("wav", ["audio"]),
+        ("adts", ["audio"]),
+        ("matroska", ["audio", "subtitle"]),
+    ],
+)
+def test_single_audio_track_with_subtitles(tmp_path, output_format, expected_types):
+    source = tmp_path / "input.mkv"
+    subtitles = tmp_path / "input.srt"
+    subtitles.write_text("1\n00:00:00,000 --> 00:00:00,500\nExample\n")
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=duration=1",
+            "-i",
+            str(subtitles),
+            "-c:a",
+            "pcm_s16le",
+            "-c:s",
+            "copy",
+            str(source),
+        ],
+        check=True,
+    )
+    destination = tmp_path / "output.mkv"
+    assert normalize_and_probe(source, destination, output_format) == expected_types
+
+
+def normalize_and_probe(source, destination, output_format):
     result = subprocess.run(
         [
             sys.executable,
@@ -89,6 +129,4 @@ def test_stream_selection_uses_explicit_output_format(
         ],
         text=True,
     )
-    assert [stream["codec_type"] for stream in json.loads(probe)["streams"]] == (
-        expected_types
-    )
+    return [stream["codec_type"] for stream in json.loads(probe)["streams"]]
