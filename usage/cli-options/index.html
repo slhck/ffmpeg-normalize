@@ -2796,7 +2796,9 @@ normal.m4a       0         -21.1          -23.0             -18.4       -1.9  no
 <p>Write <a href="https://en.wikipedia.org/wiki/ReplayGain">ReplayGain</a> tags to the original file without normalizing.</p>
 <p>This mode updates tags in place. For MP3, it replaces track gain and peak
 regardless of capitalization and preserves album tags.</p>
-<p>Only works with EBU normalization, and only with .mp3, .mp4/.m4a, .ogg, .opus for now.</p>
+<p>ReplayGain requires EBU normalization and supports <code>.m4a</code>, <code>.m4v</code>, <code>.mov</code>, <code>.mp3</code>, <code>.mp4</code>, <code>.ogg</code> and <code>.opus</code>.
+If you specify an unsupported file directly or through <code>--input-list</code>, the run stops before any tags are written. Recursive folder searches skip unsupported files.
+Output paths, codecs and container formats are ignored.</p>
 <p>The track gain is computed against the target level (<code>-t</code>), except for Opus, whose <code>R128_TRACK_GAIN</code> tag is always relative to -23 LUFS as defined in RFC 7845.</p>
 <h3 id="-batch"><code>--batch</code></h3>
 <p>Preserve relative loudness between files (album mode).</p>
@@ -2940,7 +2942,7 @@ regardless of capitalization and preserves album tags.</p>
 <h3 id="tmp-temp-tmpdir"><code>TMP</code> / <code>TEMP</code> / <code>TMPDIR</code></h3>
 <p>Sets the path to the temporary directory in which files are
 stored before being moved to the final output directory.
-Only valid for ReplayGain, trial encodes with <code>--match-source</code> and when the input file == output file.
+Only valid for trial encodes with <code>--match-source</code> and when the input file == output file.
 Note: You need to use full paths.</p>
 <h3 id="ffmpeg_path"><code>FFMPEG_PATH</code></h3>
 <p>Sets the full path to an <code>ffmpeg</code> executable other than
