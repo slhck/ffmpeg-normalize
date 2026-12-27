@@ -1,3 +1,17 @@
+## [1.47.6] - 2026-12-27
+
+### 🐛 Bug Fixes
+
+- *(tags)* Strip stale FLAC and MP3 ReplayGain tags (#351)
+- *(tags)* Replace mixed-case MP3 ReplayGain track tags
+
+### 📚 Documentation
+
+- *(credits)* Add Jameslaim for code and tests
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Bump version to 1.47.6
 ## [1.47.5] - 2026-12-27
 
 ### 🐛 Bug Fixes
