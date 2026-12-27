@@ -273,6 +273,16 @@
         "code",
         "test"
       ]
+    },
+    {
+      "login": "Jameslaim",
+      "name": "James Laim",
+      "avatar_url": "https://avatars.githubusercontent.com/u/205213068?v=4",
+      "profile": "https://github.com/Jameslaim",
+      "contributions": [
+        "code",
+        "test"
+      ]
     }
   ],
   "contributorsPerLine": 7,
