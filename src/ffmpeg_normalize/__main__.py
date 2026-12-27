@@ -240,7 +240,7 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
               - `TMP` / `TEMP` / `TMPDIR`
                     Sets the path to the temporary directory in which files are
                     stored before being moved to the final output directory.
-                    Only valid for ReplayGain, trial encodes with --match-source
+                    Only valid for trial encodes with --match-source
                     and when the input file == output file.
                     Note: You need to use full paths.
 
@@ -494,11 +494,13 @@ def create_parser(suppress_defaults: bool = False) -> argparse.ArgumentParser:
         "--replaygain",
         action="store_true",
         help=textwrap.dedent(
-            """\
+            f"""\
         Write ReplayGain tags to the original file without normalizing.
         This mode updates tags in place. For MP3, it replaces track gain and peak
         regardless of capitalization and preserves album tags.
-        Only works with EBU normalization, and only with .mp3, .mp4/.m4a, .ogg, .opus for now.
+        Requires EBU normalization. Supports {", ".join(sorted(REPLAYGAIN_EXTS))}.
+        Unsupported explicit inputs stop the run before any tags are written.
+        Folder searches skip unsupported files.
         """
         ),
     )
@@ -1187,7 +1189,11 @@ def main() -> None:
                 f"No media files to process in {names}. Check the folders and file formats."
             )
 
-    if cli_args.output and len(input_files) > len(cli_args.output):
+    if (
+        not cli_args.replaygain
+        and cli_args.output
+        and len(input_files) > len(cli_args.output)
+    ):
         _logger.warning(
             "There are more input files than output file names given. "
             "Please specify one output file name per input file using -o <output1> <output2> ... "
@@ -1221,6 +1227,9 @@ def main() -> None:
 
     output_files: list[str] = []
     for index, input_file in enumerate(input_files):
+        if cli_args.replaygain:
+            output_files.append(input_file)
+            continue
         if cli_args.output is not None and index < len(cli_args.output):
             if cli_args.output_folder and cli_args.output_folder != "normalized":
                 _logger.warning(
@@ -1294,9 +1303,7 @@ def main() -> None:
             continue
 
         output_dir = os.path.dirname(output_file)
-        # with --replaygain, nothing is written to the output folder
-        tags_only = cli_args.replaygain and input_file in found_in
-        if output_dir and not cli_args.dry_run and not tags_only:
+        if output_dir and not cli_args.dry_run and not cli_args.replaygain:
             try:
                 os.makedirs(output_dir, exist_ok=True)
             except OSError as e:

@@ -261,11 +261,14 @@ def test_replaygain(tmp_path, inputs):
     assert len(set(tags[4])) == FILES
 
 
-def test_replaygain_does_not_process_a_file_twice_at_once(
-    tmp_path, inputs, monkeypatch
-):
+def test_replaygain_does_not_process_a_file_twice_at_once(tmp_path, monkeypatch):
     """The tags are written to the input, so this must not happen while it is read."""
-    link = tmp_path / "link.wav"
+    import shutil
+
+    inputs = [tmp_path / "a.mp3", tmp_path / "b.mp3"]
+    for path in inputs:
+        shutil.copyfile(Path(__file__).with_name("test.mp3"), path)
+    link = tmp_path / "link.mp3"
     link.symlink_to(inputs[0])
     active, clashes = set(), []
 

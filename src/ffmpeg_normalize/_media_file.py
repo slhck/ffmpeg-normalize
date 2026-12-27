@@ -7,8 +7,8 @@ from copy import copy
 import os
 import re
 import shlex
-from shutil import copyfile, copyfileobj, copymode, rmtree
-from tempfile import mkdtemp, mkstemp
+from shutil import copyfile, copyfileobj, copymode
+from tempfile import mkstemp
 from typing import TYPE_CHECKING, Iterable, Iterator, Literal, TypedDict, Union
 
 from mutagen.flac import FLAC
@@ -202,7 +202,6 @@ class MediaFile:
         self.stream_dispositions: dict[int, list[str]] = {}
         # ffmpeg's description of the input, set by parse_streams()
         self.input_info: list[str] = []
-        self.temp_file: Union[str, None] = None
         self.batch_reference: float | None = None
         # Second-pass filter chain per normalized audio stream, keyed by stream
         # id. Populated by _get_audio_filter_cmd() and reused by
@@ -353,6 +352,13 @@ class MediaFile:
                 f"Input file {self.input_file} does not contain any audio streams"
             )
 
+        if self.ffmpeg_normalize.replaygain:
+            if not self._get_streams_to_normalize():
+                raise FFmpegNormalizeError(
+                    f"No audio streams selected for {self.input_file}"
+                )
+            return
+
         output_container = self._output_container
         if output_container not in ONE_STREAM:
             return
@@ -476,24 +482,10 @@ class MediaFile:
             self._handle_skip()
             return
 
-        temp_dir = None
-
-        if self.ffmpeg_normalize.replaygain:
-            _logger.debug(
-                "ReplayGain mode: Second pass will run with temporary file to get stats."
-            )
-            temp_dir = mkdtemp()
-            self.temp_file = os.path.join(temp_dir, f"out.{self.output_ext}")
-            self.output_file = self.temp_file
-
         # run the second pass as a whole.
         with self.ffmpeg_normalize.progress_display.task("Second pass") as update:
             for progress in self._second_pass():
                 update(progress)
-
-        # remove temp dir; this will remove the temp file as well if it has not been renamed (e.g. for replaygain)
-        if temp_dir and os.path.exists(temp_dir):
-            rmtree(temp_dir, ignore_errors=True)
 
         # This will use stats from ebu_pass2 if available (from the main second pass),
         # or fall back to ebu_pass1.
@@ -791,8 +783,7 @@ class MediaFile:
         """
         _logger.debug(f"Running replaygain for {self.input_file}")
 
-        # get the audio streams
-        audio_streams = list(self.streams["audio"].values())
+        audio_streams = self._get_streams_to_normalize()
 
         # Attempt to use EBU pass 2 statistics, which account for pre-filters.
         # These are populated by the main second pass if it runs (not a dry run)
@@ -811,7 +802,7 @@ class MediaFile:
 
         if loudnorm_stats is None:
             _logger.error(
-                f"ReplayGain: No loudness statistics available from {loudness_stats_source} (and fallback) for stream 0. "
+                f"ReplayGain: No loudness statistics available for stream {audio_streams[0].stream_id}. "
                 "Cannot calculate ReplayGain tags."
             )
             return
@@ -820,12 +811,11 @@ class MediaFile:
             f"Using statistics from {loudness_stats_source} for ReplayGain calculation."
         )
 
-        # apply the replaygain tag from the first audio stream (to all audio streams)
+        # A file has one set of tags, even when several streams were measured.
         if len(audio_streams) > 1:
             _logger.warning(
-                f"Your input file has {len(audio_streams)} audio streams. "
-                "Only the first audio stream's replaygain tag will be applied. "
-                "All audio streams will receive the same tag."
+                f"Using the first of {len(audio_streams)} selected audio streams "
+                "for the file's ReplayGain tags."
             )
 
         target_level = self.ffmpeg_normalize.target_level
@@ -920,7 +910,7 @@ class MediaFile:
         else:
             _logger.error(
                 f"Unsupported input file extension: {input_file_ext} for writing replaygain tags. "
-                "Only .mp3, .mp4/.m4a, .ogg, .opus are supported. "
+                f"Supported extensions: {', '.join(sorted(REPLAYGAIN_EXTS))}. "
                 "If you think this should support more formats, please let me know at "
                 "https://github.com/slhck/ffmpeg-normalize/issues"
             )
@@ -1251,6 +1241,8 @@ class MediaFile:
         Returns:
             str | None: The encoder name, or None to use the PCM default.
         """
+        if self.ffmpeg_normalize.replaygain:
+            return None
         if self.ffmpeg_normalize.audio_codec:
             return self.ffmpeg_normalize.audio_codec
 
@@ -1366,13 +1358,6 @@ class MediaFile:
         """
         _logger.info(f"Running second pass for {self.input_file}")
 
-        # get the target output stream types depending on the options
-        output_stream_types: list[Literal["audio", "video", "subtitle"]] = ["audio"]
-        if self._can_write_output_video():
-            output_stream_types.append("video")
-        if not self.ffmpeg_normalize.subtitle_disable:
-            output_stream_types.append("subtitle")
-
         # base command, here we will add all other options
         cmd = [self.ffmpeg_normalize.ffmpeg_exe, "-hide_banner", "-y"]
 
@@ -1391,8 +1376,26 @@ class MediaFile:
         # add input file and basic filter
         cmd.extend(["-i", self.input_file, "-filter_complex", audio_filter_cmd])
 
-        # Determine streams to normalize and passthrough
         streams_to_normalize = self._get_streams_to_normalize()
+        if self.ffmpeg_normalize.replaygain:
+            # Only the filter measurements are needed. Never encode a
+            # temporary file or apply output container restrictions.
+            for label in output_labels:
+                cmd.extend(["-map", label])
+            cmd.extend(["-f", "null", "-"])
+            runner = CommandRunner(dry=self.ffmpeg_normalize.dry_run)
+            yield from runner.run_ffmpeg_command(cmd)
+            if not self.ffmpeg_normalize.dry_run:
+                self._set_second_pass_stats(runner.get_output(), streams_to_normalize)
+            return
+
+        # get the target output stream types depending on the options
+        output_stream_types: list[Literal["audio", "video", "subtitle"]] = ["audio"]
+        if self._can_write_output_video():
+            output_stream_types.append("video")
+        if not self.ffmpeg_normalize.subtitle_disable:
+            output_stream_types.append("subtitle")
+
         all_audio_streams = list(self.streams["audio"].values())
 
         # Determine which streams to passthrough
@@ -1631,9 +1634,12 @@ class MediaFile:
                 )
                 os.replace(temp_file, self.output_file)
 
-        output = cmd_runner.get_output()
-        # in the second pass, we do not normalize stream-by-stream, so we set the stats based on the
-        # overall output (which includes multiple loudnorm stats)
+        self._set_second_pass_stats(cmd_runner.get_output(), streams_to_normalize)
+
+    def _set_second_pass_stats(
+        self, output: str, streams_to_normalize: list[AudioStream]
+    ) -> None:
+        """Assign the combined loudnorm output to the measured streams."""
         if self.ffmpeg_normalize.normalization_type == "ebu":
             # ffmpeg does not print the loudnorm stats in filter order, so sort
             # them by filter index, which follows the order of the streams
