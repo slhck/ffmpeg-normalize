@@ -1,3 +1,12 @@
+## [1.47.7] - 2026-12-27
+
+### 🐛 Bug Fixes
+
+- *(streams)* Drop extra tracks for single-stream formats (#354)
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Bump version to 1.47.7
 ## [1.47.6] - 2026-12-27
 
 ### 🐛 Bug Fixes
