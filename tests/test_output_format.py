@@ -98,7 +98,48 @@ def test_single_audio_track_with_subtitles(tmp_path, output_format, expected_typ
     assert normalize_and_probe(source, destination, output_format) == expected_types
 
 
-def normalize_and_probe(source, destination, output_format):
+@pytest.mark.parametrize(
+    "extension",
+    ["ac3", "aif", "aifc", "aiff", "caf", "eac3", "mp2", "tta", "w64", "wv"],
+)
+def test_single_stream_formats_drop_other_streams(tmp_path, extension):
+    source = tmp_path / "input.mkv"
+    subtitles = tmp_path / "input.srt"
+    subtitles.write_text("1\n00:00:00,000 --> 00:00:00,500\nExample\n")
+    subprocess.run(
+        ["ffmpeg", "-v", "error"]
+        + ["-f", "lavfi", "-i", "color=size=16x16:duration=1"]
+        + ["-f", "lavfi", "-i", "sine=frequency=440:duration=1"]
+        + ["-f", "lavfi", "-i", "sine=frequency=880:duration=1"]
+        + ["-i", str(subtitles)]
+        + ["-map", "0", "-map", "1", "-map", "2", "-map", "3"]
+        + ["-c:v", "ffv1", "-c:a", "pcm_s16le", "-c:s", "copy", str(source)],
+        check=True,
+    )
+
+    destination = tmp_path / f"output.{extension}"
+    assert normalize_and_probe(source, destination, None) == ["audio"]
+
+
+def test_aiff_output_can_keep_cover_art(tmp_path):
+    source = tmp_path / "input.flac"
+    subprocess.run(
+        ["ffmpeg", "-v", "error"]
+        + ["-f", "lavfi", "-i", "sine=duration=1"]
+        + ["-f", "lavfi", "-i", "color=size=16x16:rate=1:duration=1"]
+        + ["-map", "0", "-map", "1", "-c:v", "png"]
+        + ["-disposition:v", "attached_pic", str(source)],
+        check=True,
+    )
+
+    # ffmpeg only writes pictures to AIFF files if ID3 tags are enabled
+    types = normalize_and_probe(
+        source, tmp_path / "output.aiff", None, "-e=-write_id3v2 1"
+    )
+    assert types == ["audio", "video"]
+
+
+def normalize_and_probe(source, destination, output_format, *options):
     result = subprocess.run(
         [
             sys.executable,
@@ -108,6 +149,7 @@ def normalize_and_probe(source, destination, output_format):
             "-nt",
             "peak",
             *(["-ofmt", output_format] if output_format else []),
+            *options,
             "-o",
             str(destination),
         ],
