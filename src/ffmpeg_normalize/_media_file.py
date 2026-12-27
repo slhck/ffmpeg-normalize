@@ -48,7 +48,26 @@ _logger.addFilter(add_file_name)
 # Note: this does not contain MP3, see https://github.com/slhck/ffmpeg-normalize/issues/246
 # We may need to remove other formats as well, to be checked.
 AUDIO_ONLY_FORMATS = {"aac", "adts", "ast", "mka", "oga", "ogg", "opus", "wav"}
-ONE_STREAM = {"aac", "adts", "ast", "flac", "mp3", "wav"}
+ONE_STREAM = {
+    "aac",
+    "ac3",
+    "adts",
+    "aif",
+    "aifc",
+    "aiff",
+    "ast",
+    "caf",
+    "eac3",
+    "flac",
+    "mp2",
+    "mp3",
+    "tta",
+    "w64",
+    "wav",
+    "wv",
+}
+# Members of ONE_STREAM that can also hold cover art
+ONE_STREAM_WITH_PICTURES = {"aif", "aifc", "aiff", "flac", "mp3"}
 # Input files that _write_replaygain_tags() can write to
 REPLAYGAIN_EXTS = {".mp3", ".mp4", ".m4a", ".m4v", ".mov", ".ogg", ".opus"}
 
@@ -351,11 +370,11 @@ class MediaFile:
             first_stream = selected[0]
             self.streams["audio"] = {first_stream.stream_id: first_stream}
 
-        # FLAC and MP3 only take one audio stream but can keep cover art.
+        # Some formats only take one audio stream but can keep cover art.
         self.streams["video"] = {
             stream_id: stream
             for stream_id, stream in self.streams["video"].items()
-            if output_container in {"flac", "mp3"} and stream.attached_pic
+            if output_container in ONE_STREAM_WITH_PICTURES and stream.attached_pic
         }
         self.streams["subtitle"] = {}
         self.attachment_streams = []
