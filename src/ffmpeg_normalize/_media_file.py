@@ -142,6 +142,43 @@ def _parse_dispositions(line: str) -> list[str]:
     return [name for name in names if name in DISPOSITIONS]
 
 
+def _get_statistics_tags(input_info: list[str], stream_id: int) -> list[str]:
+    """
+    Get the names of the statistics tags that mkvmerge wrote for a stream.
+
+    They describe the encoded stream (e.g. BPS, NUMBER_OF_BYTES), so they are
+    wrong once it is re-encoded (see
+    https://github.com/slhck/ffmpeg-normalize/issues/272).
+
+    Args:
+        input_info (list[str]): The stripped output lines about the input
+        stream_id (int): The stream ID
+
+    Returns:
+        list[str]: Tag names, with the language suffix used by ffmpeg, if any
+    """
+    tags: dict[str, str] = {}
+    in_stream = False
+    for line in input_info:
+        if line.startswith("Stream #"):
+            in_stream = re.match(rf"Stream #0:{stream_id}\D", line) is not None
+        elif in_stream and (match := re.match(r"([\w-]+?)\s*: (.*)", line)):
+            tags[match.group(1)] = match.group(2).strip()
+
+    names: list[str] = []
+    for key, value in tags.items():
+        if match := re.fullmatch(r"_STATISTICS_TAGS(-[a-z]{3})?", key):
+            suffix = match.group(1) or ""
+            for name in value.split() + [
+                "_STATISTICS_TAGS",
+                "_STATISTICS_WRITING_APP",
+                "_STATISTICS_WRITING_DATE_UTC",
+            ]:
+                if name + suffix in tags:
+                    names.append(name + suffix)
+    return names
+
+
 def _to_ms(**kwargs: str) -> int:
     hour = int(kwargs.get("hour", 0))
     minute = int(kwargs.get("min", 0))
@@ -1433,6 +1470,12 @@ class MediaFile:
                                 f"0:s:{audio_stream.stream_id}",
                             ]
                         )
+                    # a re-encoded stream no longer matches its old statistics
+                    for idx, audio_stream in enumerate(streams_to_normalize):
+                        for tag in _get_statistics_tags(
+                            self.input_info, audio_stream.stream_id
+                        ):
+                            cmd.extend([f"-metadata:s:a:{idx}", f"{tag}="])
                     continue
                 for idx, _ in enumerate(self.streams[stream_type].items()):
                     cmd.extend(
