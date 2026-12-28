@@ -522,6 +522,63 @@ class TestFFmpegNormalize:
         # the normalized stream (input a:1) comes first, then the passthrough
         assert languages == ["eng", "jpn"]
 
+    def test_stale_mkvmerge_statistics_are_dropped(self, tmp_path):
+        # https://github.com/slhck/ffmpeg-normalize/issues/272
+        track = tmp_path / "track.mkv"
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=d=3:s=64x64",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=f=440:d=3",
+                "-c:v",
+                "mpeg4",
+                "-c:a",
+                "pcm_s16le",
+                "-metadata:s:v:0",
+                "_STATISTICS_TAGS=BPS",
+                "-metadata:s:v:0",
+                "BPS=40000",
+                "-metadata:s:a:0",
+                "language=eng",
+                "-metadata:s:a:0",
+                "_STATISTICS_TAGS-eng=BPS NUMBER_OF_FRAMES NUMBER_OF_BYTES",
+                "-metadata:s:a:0",
+                "BPS-eng=1536000",
+                "-metadata:s:a:0",
+                "NUMBER_OF_FRAMES-eng=150",
+                "-metadata:s:a:0",
+                "NUMBER_OF_BYTES-eng=576000",
+                "-metadata:s:a:0",
+                "_STATISTICS_WRITING_APP-eng=mkvmerge v56.0.0",
+                "-metadata:s:a:0",
+                "_STATISTICS_WRITING_DATE_UTC-eng=2021-12-31 14:24:29",
+                str(track),
+            ]
+        )
+        output = tmp_path / "out.mkv"
+
+        ffmpeg_normalize_call([str(track), "-c:a", "aac", "-o", str(output)])
+
+        streams = _get_stream_info(str(output))
+        video_tags = streams[0]["tags"]
+        audio_tags = streams[1]["tags"]
+        # the audio was re-encoded, so its old statistics are wrong
+        assert not [tag for tag in audio_tags if "STATISTICS" in tag]
+        assert not {"BPS-eng", "NUMBER_OF_FRAMES-eng", "NUMBER_OF_BYTES-eng"} & set(
+            audio_tags
+        )
+        assert audio_tags["language"] == "eng"
+        # the video was copied, so its statistics still hold
+        assert video_tags["BPS"] == "40000"
+
     def test_keep_original_audio_drops_default_from_copies(self, tmp_path):
         track = tmp_path / "track.mkv"
         subprocess.check_call(
