@@ -175,17 +175,18 @@ def normalize_and_probe(source, destination, output_format, *options):
 
 
 @pytest.mark.parametrize(
-    "extension, output_format, expected_format, expected_status",
+    "extension, source_format, output_format, expected_format, expected_status",
     [
-        ("wav", "flac", "flac", "normalized"),
-        ("mkv", "wav", "wav", "normalized"),
-        ("wav", "wav", "wav", "skipped"),
-        ("mkv", "matroska", "matroska,webm", "skipped"),
-        ("wav", None, "wav", "skipped"),
+        ("wav", "wav", "flac", "flac", "normalized"),
+        ("mkv", "matroska", "wav", "wav", "normalized"),
+        ("wav", "matroska", "wav", "wav", "normalized"),
+        ("wav", "wav", "wav", "wav", "skipped"),
+        ("mkv", "matroska", "matroska", "matroska,webm", "skipped"),
+        ("wav", "wav", None, "wav", "skipped"),
     ],
 )
 def test_threshold_respects_explicit_output_format(
-    tmp_path, extension, output_format, expected_format, expected_status
+    tmp_path, extension, source_format, output_format, expected_format, expected_status
 ):
     source = tmp_path / f"input.{extension}"
     destination = tmp_path / f"output.{extension}"
@@ -200,6 +201,8 @@ def test_threshold_respects_explicit_output_format(
             "sine=duration=1",
             "-c:a",
             "pcm_s16le",
+            "-f",
+            source_format,
             str(source),
         ],
         check=True,

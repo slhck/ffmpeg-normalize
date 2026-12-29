@@ -662,8 +662,7 @@ class MediaFile:
         adjusted relative to a shared reference rather than an absolute target),
         in ReplayGain mode (which only writes tags), when a pre/post filter or
         channel downmix is requested (since these change the audio), and when
-        the output extension differs from the input (since the file is copied
-        verbatim, a container change would otherwise produce an invalid file).
+        the extension changes or the requested muxer differs from the input.
 
         Returns:
             bool: True if the file should be skipped, False otherwise.
@@ -691,8 +690,18 @@ class MediaFile:
             return False
 
         output_format = self.ffmpeg_normalize.output_format
-        if output_format and output_format != get_muxer_name_for_extension(input_ext):
-            return False
+        if output_format:
+            if output_format != get_muxer_name_for_extension(input_ext):
+                return False
+            # The input may itself have been written with a different muxer.
+            # FFmpeg lists demuxer aliases together, e.g. "matroska,webm".
+            for line in self.input_info:
+                if match := re.match(r"Input #0, (\S+), from ", line):
+                    if not {input_ext, output_format}.intersection(match[1].split(",")):
+                        return False
+                    break
+            else:
+                return False
 
         norm_type = self.ffmpeg_normalize.normalization_type
         target = self.ffmpeg_normalize.target_level
