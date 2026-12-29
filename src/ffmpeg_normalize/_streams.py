@@ -991,7 +991,15 @@ class AudioStream(MediaStream):
                 f"Batch mode: Adjusting target from {target_level:.2f} to {adjusted_target:.2f} LUFS "
                 f"(input_i={input_i:.2f}, batch_ref={batch_reference:.2f}, offset={input_i - batch_reference:.2f})"
             )
-            target_level = adjusted_target
+            # ffmpeg rejects loudnorm targets outside of this range
+            target_level = self._constrain(adjusted_target, -70, -5)
+            if target_level != adjusted_target and warn_about_fallback:
+                _logger.warning(
+                    f"{self.media_file.input_file}: Batch mode needs a target of {adjusted_target:.2f} LUFS, "
+                    f"but the loudnorm filter only accepts -70 to -5 LUFS. Using {target_level:.2f} LUFS, "
+                    "so the loudness relative to the other files will change. "
+                    "To apply the same gain to all files, use --linear."
+                )
 
         opts = {
             "i": target_level,

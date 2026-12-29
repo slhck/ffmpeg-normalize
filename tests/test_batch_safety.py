@@ -80,6 +80,42 @@ def test_album_gain_preserves_levels_without_clipping(
         )
 
 
+@pytest.mark.parametrize(
+    "target,peaks,clamped,expected",
+    [
+        # 20 LU above the average, so the loud file would need 6 LUFS
+        (-14, [-1, -41], 0, "i=-5:"),
+        # 17.5 LU below the average, so the quiet file would need -82.5 LUFS
+        (-65, [-20, -55], 1, "i=-70:"),
+    ],
+)
+def test_ebu_batch_target_stays_in_loudnorm_range(
+    tmp_path, caplog, target, peaks, clamped, expected
+):
+    """Files far from the album average must not make ffmpeg reject the target."""
+    normalizer = FFmpegNormalize(
+        target_level=target, batch=True, audio_codec="pcm_s16le"
+    )
+    outputs = []
+    for index, peak in enumerate(peaks):
+        source = tmp_path / f"input{index}.wav"
+        outputs.append(tmp_path / f"output{index}.wav")
+        write_tone(source, peak)
+        normalizer.add_media_file(str(source), str(outputs[-1]))
+    normalizer.run_normalization()
+
+    assert [file.error for file in normalizer.media_files] == [None, None]
+    assert all(output.exists() for output in outputs)
+    filters = normalizer.media_files[clamped]._stream_filter_chains[0]
+    assert expected in filters[0]
+    (warning,) = [
+        record.getMessage()
+        for record in caplog.records
+        if "only accepts -70 to -5 LUFS" in record.getMessage()
+    ]
+    assert f"input{clamped}.wav" in warning
+
+
 @pytest.mark.parametrize("arguments", [["-t", "-23"], ["--target-level=-23"]])
 def test_explicit_default_target_overrides_preset(tmp_path, arguments):
     source = tmp_path / "input.wav"
