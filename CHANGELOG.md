@@ -1,3 +1,16 @@
+## [1.47.9] - 2026-12-29
+
+### 🐛 Bug Fixes
+
+- *(tags)* Drop stale mkvmerge audio statistics (#359)
+- *(cli)* Report unreadable input lists (#360)
+- *(streams)* Honor the muxer before threshold skips (#361)
+- *(tags)* Keep the new audio encoder name (#362)
+- *(batch)* Keep EBU targets in loudnorm range (#363)
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Bump version to 1.47.9
 ## [1.47.8] - 2026-12-27
 
 ### 🐛 Bug Fixes
