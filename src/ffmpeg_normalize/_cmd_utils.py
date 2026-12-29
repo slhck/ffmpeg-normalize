@@ -102,6 +102,12 @@ _MUXER_NAME_FOR_EXT = {
 }
 
 
+def get_muxer_name_for_extension(extension: str) -> str:
+    """Return ffmpeg's muxer name for a file extension (without a dot)."""
+    extension = extension.lower()
+    return _MUXER_NAME_FOR_EXT.get(extension, extension)
+
+
 def supports_pcm_codec(container: str, codec: str) -> bool:
     """
     Return whether a container can store the given PCM codec.
@@ -572,7 +578,7 @@ def get_muxer_default_audio_encoder(container: str) -> str | None:
     if container in _muxer_default_encoder_cache:
         return _muxer_default_encoder_cache[container]
 
-    muxer = _MUXER_NAME_FOR_EXT.get(container, container)
+    muxer = get_muxer_name_for_extension(container)
     encoder: str | None = None
     try:
         output = (

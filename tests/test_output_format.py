@@ -172,3 +172,77 @@ def normalize_and_probe(source, destination, output_format, *options):
         text=True,
     )
     return [stream["codec_type"] for stream in json.loads(probe)["streams"]]
+
+
+@pytest.mark.parametrize(
+    "extension, source_format, output_format, expected_format, expected_status",
+    [
+        ("wav", "wav", "flac", "flac", "normalized"),
+        ("mkv", "matroska", "wav", "wav", "normalized"),
+        ("wav", "matroska", "wav", "wav", "normalized"),
+        ("wav", "wav", "wav", "wav", "skipped"),
+        ("mkv", "matroska", "matroska", "matroska,webm", "skipped"),
+        ("wav", "wav", None, "wav", "skipped"),
+    ],
+)
+def test_threshold_respects_explicit_output_format(
+    tmp_path, extension, source_format, output_format, expected_format, expected_status
+):
+    source = tmp_path / f"input.{extension}"
+    destination = tmp_path / f"output.{extension}"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=duration=1",
+            "-c:a",
+            "pcm_s16le",
+            "-f",
+            source_format,
+            str(source),
+        ],
+        check=True,
+    )
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ffmpeg_normalize",
+            str(source),
+            "-nt",
+            "peak",
+            "--threshold",
+            "90",
+            "--print-stats",
+            *(["-ofmt", output_format] if output_format else []),
+            "-o",
+            str(destination),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    probe = subprocess.check_output(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=format_name",
+            "-of",
+            "json",
+            str(destination),
+        ],
+        text=True,
+    )
+    assert json.loads(probe)["format"]["format_name"] == expected_format
+    stats = json.loads(result.stdout)
+    assert stats
+    assert all(row["status"] == expected_status for row in stats)
+    if expected_status == "skipped":
+        assert destination.read_bytes() == source.read_bytes()

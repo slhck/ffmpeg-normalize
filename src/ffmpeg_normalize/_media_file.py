@@ -26,6 +26,7 @@ from ._cmd_utils import (
     PCM_INCOMPATIBLE_FORMATS,
     CommandRunner,
     get_muxer_default_audio_encoder,
+    get_muxer_name_for_extension,
 )
 from ._errors import FFmpegNormalizeError
 from ._jobs import add_file_name
@@ -661,8 +662,7 @@ class MediaFile:
         adjusted relative to a shared reference rather than an absolute target),
         in ReplayGain mode (which only writes tags), when a pre/post filter or
         channel downmix is requested (since these change the audio), and when
-        the output extension differs from the input (since the file is copied
-        verbatim, a container change would otherwise produce an invalid file).
+        the extension changes or the requested muxer differs from the input.
 
         Returns:
             bool: True if the file should be skipped, False otherwise.
@@ -684,9 +684,24 @@ class MediaFile:
         # A skipped file is copied verbatim, which only yields a valid file when
         # the container stays the same. If the output extension differs, fall
         # back to normal normalization so the requested format is produced.
+        # An explicit muxer also takes precedence over the filename extension.
         input_ext = os.path.splitext(self.input_file)[1][1:].lower()
         if input_ext != self.output_ext.lower():
             return False
+
+        output_format = self.ffmpeg_normalize.output_format
+        if output_format:
+            if output_format != get_muxer_name_for_extension(input_ext):
+                return False
+            # The input may itself have been written with a different muxer.
+            # FFmpeg lists demuxer aliases together, e.g. "matroska,webm".
+            for line in self.input_info:
+                if match := re.match(r"Input #0, (\S+), from ", line):
+                    if not {input_ext, output_format}.intersection(match[1].split(",")):
+                        return False
+                    break
+            else:
+                return False
 
         norm_type = self.ffmpeg_normalize.normalization_type
         target = self.ffmpeg_normalize.target_level
