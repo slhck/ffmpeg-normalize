@@ -579,6 +579,16 @@ class TestFFmpegNormalize:
         # the video was copied, so its statistics still hold
         assert video_tags["BPS"] == "40000"
 
+    @pytest.mark.parametrize(
+        "version, reset", [("61. 19.101", True), ("62. 11.100", False)]
+    )
+    def test_encoder_tag_reset_depends_on_ffmpeg_version(self, version, reset):
+        from ffmpeg_normalize._media_file import _needs_encoder_tag_reset
+
+        assert (
+            _needs_encoder_tag_reset([f"libavcodec     {version} / {version}"]) is reset
+        )
+
     def test_stale_encoder_tag_is_replaced(self, tmp_path):
         track = tmp_path / "track.mkv"
         subprocess.check_call(
@@ -603,11 +613,14 @@ class TestFFmpegNormalize:
         )
         output = tmp_path / "out.mkv"
 
-        ffmpeg_normalize_call([str(track), "-c:a", "aac", "-o", str(output)])
+        ffmpeg_normalize_call(
+            [str(track), "-c:a", "aac", "--keep-original-audio", "-o", str(output)]
+        )
 
         streams = _get_stream_info(str(output))
-        # the video was copied, so it still names its encoder
+        # the copied video and original audio still name their encoders
         assert streams[0]["tags"]["ENCODER"].endswith(" mpeg4")
+        assert streams[2]["tags"]["ENCODER"].endswith(" pcm_s16le")
         # the audio was re-encoded, so it names the new encoder
         assert streams[1]["tags"]["ENCODER"].endswith(" aac")
 
