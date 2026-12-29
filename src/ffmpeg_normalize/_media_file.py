@@ -26,6 +26,7 @@ from ._cmd_utils import (
     PCM_INCOMPATIBLE_FORMATS,
     CommandRunner,
     get_muxer_default_audio_encoder,
+    get_muxer_name_for_extension,
 )
 from ._errors import FFmpegNormalizeError
 from ._jobs import add_file_name
@@ -684,8 +685,13 @@ class MediaFile:
         # A skipped file is copied verbatim, which only yields a valid file when
         # the container stays the same. If the output extension differs, fall
         # back to normal normalization so the requested format is produced.
+        # An explicit muxer also takes precedence over the filename extension.
         input_ext = os.path.splitext(self.input_file)[1][1:].lower()
         if input_ext != self.output_ext.lower():
+            return False
+
+        output_format = self.ffmpeg_normalize.output_format
+        if output_format and output_format != get_muxer_name_for_extension(input_ext):
             return False
 
         norm_type = self.ffmpeg_normalize.normalization_type
