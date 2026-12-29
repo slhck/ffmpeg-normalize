@@ -130,3 +130,31 @@ def test_cli_reports_invalid_sample_rate(tmp_path):
     assert result.returncode != 0
     assert "Invalid sample rate" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    "case,expected",
+    [
+        ("directory", "Could not read input list"),
+        ("truncated_utf16", "Could not decode input list"),
+        ("missing", "does not exist"),
+    ],
+)
+def test_cli_reports_input_list_errors(tmp_path, case, expected):
+    path = tmp_path / "playlist.txt"
+    if case == "directory":
+        path.mkdir()
+    elif case == "truncated_utf16":
+        path.write_bytes(b"\xff\xfeA")
+
+    result = subprocess.run(
+        [sys.executable, "-m", "ffmpeg_normalize", "--input-list", str(path)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert expected in result.stderr
+    assert path.name in result.stderr
+    assert "Traceback" not in result.stderr

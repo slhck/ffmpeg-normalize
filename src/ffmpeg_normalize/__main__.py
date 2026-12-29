@@ -1155,9 +1155,17 @@ def main() -> None:
     # Collect input files from positional args and --input-list
     input_files = list(cli_args.input) if cli_args.input else []
     if cli_args.input_list:
-        if not os.path.exists(cli_args.input_list):
+        try:
+            input_files.extend(_read_input_list(cli_args.input_list))
+        except FileNotFoundError:
             error(f"Input list file '{cli_args.input_list}' does not exist")
-        input_files.extend(_read_input_list(cli_args.input_list))
+        except OSError as e:
+            error(f"Could not read input list '{cli_args.input_list}': {e.strerror}")
+        except UnicodeDecodeError:
+            error(
+                f"Could not decode input list '{cli_args.input_list}'. "
+                "Save the file as UTF-8 or UTF-16 with a byte order mark."
+            )
 
     if not input_files:
         parser.print_usage(sys.stderr)
