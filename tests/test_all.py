@@ -579,6 +579,38 @@ class TestFFmpegNormalize:
         # the video was copied, so its statistics still hold
         assert video_tags["BPS"] == "40000"
 
+    def test_stale_encoder_tag_is_replaced(self, tmp_path):
+        track = tmp_path / "track.mkv"
+        subprocess.check_call(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=d=3:s=64x64",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=f=440:d=3",
+                "-c:v",
+                "mpeg4",
+                "-c:a",
+                "pcm_s16le",
+                str(track),
+            ]
+        )
+        output = tmp_path / "out.mkv"
+
+        ffmpeg_normalize_call([str(track), "-c:a", "aac", "-o", str(output)])
+
+        streams = _get_stream_info(str(output))
+        # the video was copied, so it still names its encoder
+        assert streams[0]["tags"]["ENCODER"].endswith(" mpeg4")
+        # the audio was re-encoded, so it names the new encoder
+        assert streams[1]["tags"]["ENCODER"].endswith(" aac")
+
     def test_keep_original_audio_drops_default_from_copies(self, tmp_path):
         track = tmp_path / "track.mkv"
         subprocess.check_call(

@@ -1487,6 +1487,9 @@ class MediaFile:
                         )
                     # a re-encoded stream no longer matches its old statistics
                     for idx, audio_stream in enumerate(streams_to_normalize):
+                        # ffmpeg keeps a copied encoder tag instead of naming
+                        # the new encoder
+                        cmd.extend([f"-metadata:s:a:{idx}", "encoder="])
                         for tag in _get_statistics_tags(
                             self.input_info, audio_stream.stream_id
                         ):
