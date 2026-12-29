@@ -143,6 +143,18 @@ def _parse_dispositions(line: str) -> list[str]:
     return [name for name in names if name in DISPOSITIONS]
 
 
+def _needs_encoder_tag_reset(input_info: list[str]) -> bool:
+    """Before FFmpeg 8, a mapped encoder tag wins over the new encoder.
+
+    Since FFmpeg 8 (libavcodec 62), clearing it deletes the new tag instead.
+    Read the version from the existing input probe, including for git builds.
+    """
+    for line in input_info:
+        if match := re.match(r"libavcodec\s+(\d+)\.", line):
+            return int(match.group(1)) < 62
+    return False
+
+
 def _get_statistics_tags(input_info: list[str], stream_id: int) -> list[str]:
     """
     Get the names of the statistics tags that mkvmerge wrote for a stream.
@@ -1485,8 +1497,11 @@ class MediaFile:
                                 f"0:s:{audio_stream.stream_id}",
                             ]
                         )
-                    # a re-encoded stream no longer matches its old statistics
+                    reset_encoder = _needs_encoder_tag_reset(self.input_info)
                     for idx, audio_stream in enumerate(streams_to_normalize):
+                        if reset_encoder:
+                            cmd.extend([f"-metadata:s:a:{idx}", "encoder="])
+                        # A re-encoded stream no longer matches its old statistics.
                         for tag in _get_statistics_tags(
                             self.input_info, audio_stream.stream_id
                         ):
