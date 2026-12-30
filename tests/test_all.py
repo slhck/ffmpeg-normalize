@@ -1765,6 +1765,35 @@ class TestFFmpegNormalize:
         assert tags["TXXX:replaygain_album_gain"].text == ["-4.00 dB"]
         assert tags["TXXX:comment"].text == ["Keep me"]
 
+    def test_replaygain_mp4_replaces_track_tags_regardless_of_case(self, tmp_path):
+        from mutagen.mp4 import MP4
+
+        prefix = "----:com.apple.iTunes:"
+        track = tmp_path / "tagged.mp4"
+        shutil.copy("tests/test.mp4", track)
+        mp4 = MP4(str(track))
+        if mp4.tags is None:
+            mp4.add_tags()
+        assert mp4.tags is not None
+        mp4.tags[prefix + "replaygain_track_gain"] = [b"+10.00 dB"]
+        mp4.tags[prefix + "ReplayGain_Track_Peak"] = [b"0.123456"]
+        mp4.tags[prefix + "replaygain_album_gain"] = [b"-4.00 dB"]
+        mp4.tags[prefix + "comment"] = [b"Keep me"]
+        mp4.save()
+
+        ffmpeg_normalize_call([str(track), "--replaygain"])
+
+        tags = MP4(str(track)).tags
+        assert tags is not None
+        assert {key for key in tags if "REPLAYGAIN_TRACK_" in key.upper()} == {
+            prefix + "REPLAYGAIN_TRACK_GAIN",
+            prefix + "REPLAYGAIN_TRACK_PEAK",
+        }
+        assert tags[prefix + "REPLAYGAIN_TRACK_GAIN"] != [b"+10.00 dB"]
+        assert tags[prefix + "REPLAYGAIN_TRACK_PEAK"] != [b"0.123456"]
+        assert tags[prefix + "replaygain_album_gain"] == [b"-4.00 dB"]
+        assert tags[prefix + "comment"] == [b"Keep me"]
+
     def test_replaygain_mp3_without_id3_tag(self, tmp_path):
         from mutagen.id3 import ID3
         from mutagen.mp3 import MP3
@@ -2659,14 +2688,15 @@ class TestFileValidation:
             if temp_output.exists():
                 temp_output.unlink()
 
-    def test_replaygain_tags_stripped_ogg(self, tmp_path):
+    @pytest.mark.parametrize("extension", ["ogg", "oga"])
+    def test_replaygain_tags_stripped_ogg(self, tmp_path, extension):
         """Test that ReplayGain tags are stripped from OGG files after normalization."""
         import shutil
 
         from mutagen.oggvorbis import OggVorbis
 
-        temp_input = tmp_path / "test_with_replaygain.ogg"
-        temp_output = tmp_path / "normalized_output.ogg"
+        temp_input = tmp_path / f"test_with_replaygain.{extension}"
+        temp_output = tmp_path / f"normalized_output.{extension}"
 
         encoder = "libvorbis" if _has_encoder("libvorbis") else "vorbis"
         extra_args = (
