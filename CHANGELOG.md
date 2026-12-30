@@ -1,3 +1,17 @@
+## [1.47.10] - 2026-12-30
+
+### 🐛 Bug Fixes
+
+- *(tags)* Replace stale MP4 track gain and peak tags and strip stale ReplayGain tags from normalized `.oga` files (#365)
+
+### 📚 Documentation
+
+- *(contributing)* Set pull request guidelines (#366)
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Bump version to 1.47.10
+
 ## [1.47.9] - 2026-12-29
 
 ### 🐛 Bug Fixes
