@@ -953,6 +953,13 @@ class MediaFile:
                 mp4.add_tags()
             if mp4.tags is None:
                 return
+            # freeform names are case-sensitive, so remove any other casing first
+            for key in list(mp4.tags):
+                if key.upper() in (
+                    "----:COM.APPLE.ITUNES:REPLAYGAIN_TRACK_GAIN",
+                    "----:COM.APPLE.ITUNES:REPLAYGAIN_TRACK_PEAK",
+                ):
+                    del mp4.tags[key]
             mp4.tags["----:com.apple.iTunes:REPLAYGAIN_TRACK_GAIN"] = [
                 f"{track_gain:.2f} dB".encode()
             ]
@@ -1041,7 +1048,7 @@ class MediaFile:
                 _logger.warning(
                     f"Could not strip ReplayGain tags from {output_file}: {e}"
                 )
-        elif output_file_ext in [".flac", ".ogg", ".opus"]:
+        elif output_file_ext in [".flac", ".ogg", ".oga", ".opus"]:
             try:
                 audio = (
                     FLAC(output_file)
