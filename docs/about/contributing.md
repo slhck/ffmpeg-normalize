@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for your interest in contributing to ffmpeg-normalize! This guide will help you get started.
+Before starting work, read the [contribution guidelines](https://github.com/slhck/ffmpeg-normalize/blob/master/.github/CONTRIBUTING.md) for the pull request limit, automated bug searches, and AI use.
 
 ## Getting Started
 
