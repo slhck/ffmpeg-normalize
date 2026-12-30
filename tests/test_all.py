@@ -2688,14 +2688,15 @@ class TestFileValidation:
             if temp_output.exists():
                 temp_output.unlink()
 
-    def test_replaygain_tags_stripped_ogg(self, tmp_path):
+    @pytest.mark.parametrize("extension", ["ogg", "oga"])
+    def test_replaygain_tags_stripped_ogg(self, tmp_path, extension):
         """Test that ReplayGain tags are stripped from OGG files after normalization."""
         import shutil
 
         from mutagen.oggvorbis import OggVorbis
 
-        temp_input = tmp_path / "test_with_replaygain.ogg"
-        temp_output = tmp_path / "normalized_output.ogg"
+        temp_input = tmp_path / f"test_with_replaygain.{extension}"
+        temp_output = tmp_path / f"normalized_output.{extension}"
 
         encoder = "libvorbis" if _has_encoder("libvorbis") else "vorbis"
         extra_args = (

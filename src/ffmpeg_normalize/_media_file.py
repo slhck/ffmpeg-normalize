@@ -1048,7 +1048,7 @@ class MediaFile:
                 _logger.warning(
                     f"Could not strip ReplayGain tags from {output_file}: {e}"
                 )
-        elif output_file_ext in [".flac", ".ogg", ".opus"]:
+        elif output_file_ext in [".flac", ".ogg", ".oga", ".opus"]:
             try:
                 audio = (
                     FLAC(output_file)
